@@ -40,4 +40,39 @@ show_steam_help() {
   info "$(t steam_step4)"
   info "$(t steam_step5)"
   info "$(t steam_note)"
+  info "$(t steam_auto_apply)"
+}
+
+steam_python_bin() {
+  local py=""
+  py="$(command -v nvidia-overlay-python 2>/dev/null || true)"
+  if [ -z "$py" ] && [ -x "$HOME/.nix-profile/bin/nvidia-overlay-python" ]; then
+    py="$HOME/.nix-profile/bin/nvidia-overlay-python"
+  fi
+  if [ -z "$py" ]; then
+    py="$(command -v python3 2>/dev/null || true)"
+  fi
+  printf '%s' "$py"
+}
+
+steam_apply_changes() {
+  local py changes
+  py="$(steam_python_bin)"
+  if [ -z "$py" ]; then
+    err "Python was not found; install the GTK runtime with: install.sh --apply"
+    return 1
+  fi
+  changes="$SETTINGS_DIR/steam-changes.json"
+  "$py" "$TEMPLATES_DIR/steam_config.py" apply --changes "$changes"
+}
+
+steam_revert_changes() {
+  local py changes
+  py="$(steam_python_bin)"
+  if [ -z "$py" ]; then
+    err "Python was not found; install the GTK runtime with: install.sh --apply"
+    return 1
+  fi
+  changes="$SETTINGS_DIR/steam-changes.json"
+  "$py" "$TEMPLATES_DIR/steam_config.py" revert --changes "$changes"
 }

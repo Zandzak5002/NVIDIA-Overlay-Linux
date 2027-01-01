@@ -34,12 +34,29 @@ no copies are written to disk. The wrapper hook is updated in place with a
 single SQL `UPDATE` statement. Uninstalling clears the hook when it still
 matches the installed wrapper path.
 
+## Steam launch options
+
+`nvidia-overlay --steam-apply` edits Steam's `localconfig.vdf` in place with
+an atomic temporary-file replacement. No backup copy of `localconfig.vdf` is
+created. The undo information is stored in
+`~/.config/nvidia-overlay/steam-changes.json` and contains only the
+localconfig path, appid, game name and previous launch options. Use
+`nvidia-overlay --steam-revert` to restore them.
+
+## Launcher wrapper
+
+`~/.local/bin/nvidia-overlay-run` is a small shell wrapper that sets
+`MANGOHUD_CONFIGFILE` and `LD_LIBRARY_PATH` and executes `mangohud` with the
+arguments it receives. It does not require root.
+
 ## GPU monitor
 
 The GPU Monitor reads statistics with `nvidia-smi`, reads fan RPM with
-`nvidia-settings -t -q GPUCurrentFanSpeedRPM` and reads CPU/RAM numbers from
-`/proc`. It does not change GPU settings, clocks, fan speeds or power limits
-and never requires root.
+`nvidia-settings -t -q GPUCurrentFanSpeedRPM`, reads process VRAM with
+`nvidia-smi --query-compute-apps` and reads CPU/RAM numbers from `/proc`. It
+does not change GPU settings, clocks, fan speeds or power limits and never
+requires root. CSV exports only contain the sampled statistics you see in the
+graphs.
 
 ## Secrets and logs
 

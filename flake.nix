@@ -83,5 +83,8 @@
 
       nixosModules.default = import ./nixos-module.nix;
       nixosModules.nvidia-overlay = self.nixosModules.default;
+
+      homeManagerModules.default = import ./home-manager-module.nix self;
+      homeManagerModules.nvidia-overlay = self.homeManagerModules.default;
     };
 }

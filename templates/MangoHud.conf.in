@@ -7,10 +7,10 @@ position=@POSITION@
 offset_x=@OFFSET_X@
 offset_y=@OFFSET_Y@
 font_size=@EFFECTIVE_FONT_SIZE@
-round_corners=4
-background_alpha=@BACKGROUND_ALPHA@
-background_color=000000
-text_color=FFFFFF
+round_corners=@ROUND_CORNERS@
+background_alpha=@MANGOHUD_BG_ALPHA@
+background_color=@BACKGROUND_COLOR@
+text_color=@TEXT_COLOR@
 @TEXT_OUTLINE_LINES@
 horizontal
 gpu_color=@GPU_COLOR@

@@ -2,6 +2,7 @@
 
 set -uo pipefail
 
+VERSION="1.1.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATES_DIR="$SCRIPT_DIR/templates"
 
@@ -33,6 +34,18 @@ Actions:
   --status              Show current GPU, settings, HUD and shortcut
   --doctor              Run a full diagnostic of the installation
   --steam               Show step-by-step Steam launch options help
+  --steam-apply         Add mangohud %command% to detected Steam games
+  --steam-revert        Restore Steam launch options changed by --steam-apply
+  --version             Show the version
+  --toggle              Toggle the overlay on/off (same as Alt+R)
+  --reset               Reset all settings to defaults and apply
+  --profile NAME        Apply a saved profile
+  --save-profile NAME   Save the current settings as a profile
+  --delete-profile NAME Delete a saved profile
+  --list-profiles       List saved profiles
+  --export FILE         Export the current settings to FILE
+  --import FILE         Import settings from FILE and apply
+  --json                With --status: print status as JSON
   --uninstall           Remove the overlay integration (packages are kept)
   --uninstall --purge   Remove the integration and packages added to your nix profile
   -h, --help            This help
@@ -75,6 +88,12 @@ CLI_GPU_LABEL=""
 CLI_PCI=""
 CLI_LANGUAGE=""
 CLI_SEPARATORS=""
+CLI_PROFILE=""
+CLI_SAVE_PROFILE=""
+CLI_DELETE_PROFILE=""
+CLI_EXPORT=""
+CLI_IMPORT=""
+JSON_OUT=0
 SHOW_SEPARATORS="1"
 
 while [ $# -gt 0 ]; do
@@ -87,8 +106,25 @@ while [ $# -gt 0 ]; do
     --status) MODE="status" ;;
     --doctor) MODE="doctor" ;;
     --steam) MODE="steam" ;;
+    --steam-apply) MODE="steam_apply" ;;
+    --steam-revert) MODE="steam_revert" ;;
     --gui) MODE="gui" ;;
     --monitor) MODE="monitor" ;;
+    --version) MODE="version" ;;
+    --toggle) MODE="toggle" ;;
+    --reset) MODE="reset" ;;
+    --json) JSON_OUT=1 ;;
+    --list-profiles) MODE="list_profiles" ;;
+    --profile) [ $# -ge 2 ] || die "--profile requires a name"; CLI_PROFILE="$2"; shift ;;
+    --profile=*) CLI_PROFILE="${1#*=}" ;;
+    --save-profile) [ $# -ge 2 ] || die "--save-profile requires a name"; CLI_SAVE_PROFILE="$2"; shift ;;
+    --save-profile=*) CLI_SAVE_PROFILE="${1#*=}" ;;
+    --delete-profile) [ $# -ge 2 ] || die "--delete-profile requires a name"; CLI_DELETE_PROFILE="$2"; shift ;;
+    --delete-profile=*) CLI_DELETE_PROFILE="${1#*=}" ;;
+    --export) [ $# -ge 2 ] || die "--export requires a file"; CLI_EXPORT="$2"; shift; MODE="export" ;;
+    --export=*) CLI_EXPORT="${1#*=}"; MODE="export" ;;
+    --import) [ $# -ge 2 ] || die "--import requires a file"; CLI_IMPORT="$2"; shift; MODE="import" ;;
+    --import=*) CLI_IMPORT="${1#*=}"; MODE="import" ;;
     --lang) [ $# -ge 2 ] || die "--lang requires a value"; CLI_LANGUAGE="$2"; shift ;;
     --lang=*) CLI_LANGUAGE="${1#*=}" ;;
     --separators) [ $# -ge 2 ] || die "--separators requires a value"; CLI_SEPARATORS="$2"; shift ;;
@@ -124,6 +160,7 @@ DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 MANGOHUD_CONF="$CONFIG_HOME/MangoHud/MangoHud.conf"
 SETTINGS_DIR="$CONFIG_HOME/nvidia-overlay"
 SETTINGS_FILE="$SETTINGS_DIR/settings.conf"
+PROFILES_DIR="$SETTINGS_DIR/profiles"
 INSTALL_DIR="$DATA_HOME/nvidia-overlay"
 TOGGLE_SH="$INSTALL_DIR/toggle.sh"
 MC_WRAPPER="$INSTALL_DIR/minecraft-wrapper.sh"
@@ -140,6 +177,7 @@ ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 ICON_PNG_FILE="$DATA_HOME/icons/hicolor/128x128/apps/nvidia-overlay.png"
 BIN_DIR="$HOME/.local/bin"
 BIN_WRAPPER="$BIN_DIR/nvidia-overlay"
+BIN_RUN="$BIN_DIR/nvidia-overlay-run"
 
 INTERACTIVE=0
 if [ "$ASSUME_YES" != "1" ] && [ -t 0 ] && [ -t 1 ]; then
@@ -207,6 +245,11 @@ install_script_files() {
     && chmod 755 "$tmp" && mv "$tmp" "$BIN_WRAPPER" \
     || die "Could not write $BIN_WRAPPER."
 
+  tmp="$BIN_RUN.tmp.$$"
+  render_template "$TEMPLATES_DIR/run-wrapper.sh.in" MANGOHUD_CONF MANGOHUD_BIN > "$tmp" \
+    && chmod 755 "$tmp" && mv "$tmp" "$BIN_RUN" \
+    || die "Could not write $BIN_RUN."
+
   mkdir -p "$(dirname "$ICON_FILE")"
   cp -a "$TEMPLATES_DIR/nvidia-overlay.svg" "$ICON_FILE.tmp.$$" \
     && chmod 644 "$ICON_FILE.tmp.$$" && mv "$ICON_FILE.tmp.$$" "$ICON_FILE" \
@@ -221,7 +264,7 @@ install_script_files() {
 
   mkdir -p "$(dirname "$SETTINGS_DESKTOP")"
   tmp="$SETTINGS_DESKTOP.tmp.$$"
-  render_template "$TEMPLATES_DIR/settings.desktop.in" SETTINGS_GUI > "$tmp" \
+  render_template "$TEMPLATES_DIR/settings.desktop.in" SETTINGS_GUI TOGGLE_SH > "$tmp" \
     && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_DESKTOP" \
     || die "Could not write $SETTINGS_DESKTOP."
 
@@ -240,6 +283,7 @@ install_script_files() {
   ok "Icon installed: $ICON_FILE"
   ok "Icon (PNG) installed: $ICON_PNG_FILE"
   ok "Command installed: $BIN_WRAPPER"
+  ok "Launcher wrapper installed: $BIN_RUN"
   ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay settings)"
   ok "GPU monitor installed: $SETTINGS_MONITOR_DESKTOP (app menu: NVIDIA-overlay monitor)"
 }
@@ -337,6 +381,7 @@ show_status() {
   fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then ok "Icons present: $ICON_FILE, $ICON_PNG_FILE"; else warn "Icon missing"; fi
   if [ -x "$BIN_WRAPPER" ]; then ok "Command present: $BIN_WRAPPER"; else warn "Command missing: $BIN_WRAPPER"; fi
+  if [ -x "$BIN_RUN" ]; then ok "Launcher wrapper present: $BIN_RUN"; else warn "Launcher wrapper missing: $BIN_RUN"; fi
   if [ -f "$ENV_D_FILE" ]; then ok "MANGOHUD=1 in $ENV_D_FILE"; else warn "No environment.d file"; fi
   if have systemctl && systemctl --user show-environment 2>/dev/null | grep -qx 'MANGOHUD=1'; then
     ok "MANGOHUD=1 active in the current session"
@@ -426,8 +471,11 @@ do_uninstall() {
   rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE"
   if [ -f "$BIN_WRAPPER" ] && grep -q "$INSTALLED_APP" "$BIN_WRAPPER" 2>/dev/null; then
     rm -f "$BIN_WRAPPER"
-    rmdir --ignore-fail-on-non-empty "$BIN_DIR" 2>/dev/null || true
   fi
+  if [ -f "$BIN_RUN" ] && grep -q 'MANGOHUD_CONFIGFILE' "$BIN_RUN" 2>/dev/null; then
+    rm -f "$BIN_RUN"
+  fi
+  rmdir --ignore-fail-on-non-empty "$BIN_DIR" 2>/dev/null || true
   rmdir --ignore-fail-on-non-empty "$DATA_HOME/icons/hicolor/scalable/apps" "$DATA_HOME/icons/hicolor/128x128/apps" 2>/dev/null || true
   if have gtk-update-icon-cache; then
     gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
@@ -481,6 +529,84 @@ apply_cli_language() {
   fi
 }
 
+valid_profile_name() {
+  case "$1" in
+    ""|*[!A-Za-z0-9._-]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+json_escape() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  printf '%s' "$value"
+}
+
+show_status_json() {
+  local cfg_pci="$GPU_PCI" cfg_label="$GPU_LABEL"
+  local det_name="" det_pci="" det_label=""
+  detect_gpu
+  det_name="${GPU_FULL:-}"
+  det_pci="$GPU_PCI"
+  det_label="$GPU_LABEL"
+  GPU_PCI="$cfg_pci"; GPU_LABEL="$cfg_label"
+  local metrics_json="" metric
+  for metric in $METRICS; do
+    [ -n "$metrics_json" ] && metrics_json="$metrics_json, "
+    metrics_json="$metrics_json\"$metric\""
+  done
+  printf '{\n'
+  printf '  "version": "%s",\n' "$VERSION"
+  printf '  "gpu": {"name": "%s", "pci": "%s", "label": "%s"},\n' "$(json_escape "$det_name")" "$(json_escape "$det_pci")" "$(json_escape "$det_label")"
+  printf '  "position": "%s",\n' "$POSITION"
+  printf '  "style": "%s",\n' "$STYLE"
+  printf '  "preset": "%s",\n' "$PRESET"
+  printf '  "language": "%s",\n' "$LANGUAGE"
+  printf '  "desktop_overlay": %s,\n' "$([ "$DESKTOP_OVERLAY" = "1" ] && printf true || printf false)"
+  printf '  "show_labels": %s,\n' "$([ "$SHOW_LABELS" = "1" ] && printf true || printf false)"
+  printf '  "show_separators": %s,\n' "$([ "$SHOW_SEPARATORS" = "1" ] && printf true || printf false)"
+  printf '  "monitor": "%s",\n' "$MONITOR"
+  printf '  "metrics": [%s],\n' "$metrics_json"
+  printf '  "paths": {"mangohud_config": "%s", "settings_file": "%s", "toggle": "%s", "settings_gui": "%s", "command": "%s"}\n' "$(json_escape "$MANGOHUD_CONF")" "$(json_escape "$SETTINGS_FILE")" "$(json_escape "$TOGGLE_SH")" "$(json_escape "$SETTINGS_GUI")" "$(json_escape "$BIN_WRAPPER")"
+  printf '}\n'
+}
+
+if [ "$MODE" = "version" ]; then
+  printf 'nvidia-overlay %s\n' "$VERSION"
+  exit 0
+fi
+
+if [ "$MODE" = "toggle" ]; then
+  if [ ! -x "$TOGGLE_SH" ]; then
+    die "toggle.sh is not installed; run: $SCRIPT_DIR/install.sh --apply"
+  fi
+  exec "$TOGGLE_SH"
+fi
+
+if [ "$MODE" = "list_profiles" ]; then
+  if [ -d "$PROFILES_DIR" ] && compgen -G "$PROFILES_DIR/*.conf" >/dev/null 2>&1; then
+    for profile_file in "$PROFILES_DIR"/*.conf; do
+      basename "$profile_file" .conf
+    done
+  else
+    info "No profiles saved yet."
+  fi
+  exit 0
+fi
+
+if [ -n "$CLI_DELETE_PROFILE" ]; then
+  valid_profile_name "$CLI_DELETE_PROFILE" || die "Invalid profile name '$CLI_DELETE_PROFILE'. Use letters, digits, dots, dashes or underscores."
+  profile_file="$PROFILES_DIR/$CLI_DELETE_PROFILE.conf"
+  if [ -f "$profile_file" ]; then
+    rm -f "$profile_file"
+    ok "Profile deleted: $CLI_DELETE_PROFILE"
+  else
+    warn "Profile not found: $CLI_DELETE_PROFILE"
+  fi
+  exit 0
+fi
+
 if [ "$MODE" = "gui" ] || [ "$MODE" = "monitor" ]; then
   if [ ! -x "$SETTINGS_GUI" ]; then
     die "The settings app is not installed yet; run: $SCRIPT_DIR/install.sh --apply"
@@ -489,6 +615,20 @@ if [ "$MODE" = "gui" ] || [ "$MODE" = "monitor" ]; then
     exec "$SETTINGS_GUI" --monitor
   fi
   exec "$SETTINGS_GUI"
+fi
+
+if [ "$MODE" = "steam_apply" ]; then
+  load_settings
+  apply_cli_language
+  steam_apply_changes
+  exit $?
+fi
+
+if [ "$MODE" = "steam_revert" ]; then
+  load_settings
+  apply_cli_language
+  steam_revert_changes
+  exit $?
 fi
 
 if [ "$MODE" = "steam" ]; then
@@ -501,7 +641,11 @@ fi
 if [ "$MODE" = "status" ]; then
   load_settings
   apply_cli_language
-  show_status
+  if [ "$JSON_OUT" = "1" ]; then
+    show_status_json
+  else
+    show_status
+  fi
   exit 0
 fi
 
@@ -520,6 +664,38 @@ if [ "$MODE" = "uninstall" ]; then
 fi
 
 load_settings
+
+if [ "$MODE" = "import" ]; then
+  [ -f "$CLI_IMPORT" ] || die "Settings file not found: $CLI_IMPORT"
+  settings_defaults
+  . "$CLI_IMPORT"
+  MODE="apply"
+fi
+
+if [ "$MODE" = "reset" ]; then
+  settings_defaults
+  MODE="apply"
+fi
+
+if [ -n "$CLI_PROFILE" ]; then
+  valid_profile_name "$CLI_PROFILE" || die "Invalid profile name '$CLI_PROFILE'."
+  profile_file="$PROFILES_DIR/$CLI_PROFILE.conf"
+  [ -f "$profile_file" ] || die "Profile not found: $CLI_PROFILE (list with: --list-profiles)"
+  settings_defaults
+  . "$profile_file"
+  info "Loaded profile: $CLI_PROFILE"
+  if [ "$MODE" = "install" ]; then
+    MODE="apply"
+  fi
+fi
+
+if [ -n "$CLI_SAVE_PROFILE" ]; then
+  valid_profile_name "$CLI_SAVE_PROFILE" || die "Invalid profile name '$CLI_SAVE_PROFILE'. Use letters, digits, dots, dashes or underscores."
+  if [ "$MODE" = "install" ]; then
+    MODE="apply"
+  fi
+fi
+
 apply_cli_language
 
 if [ -n "$CLI_SEPARATORS" ]; then
@@ -572,13 +748,25 @@ if [ "$MODE" = "install" ] || [ "$MODE" = "reconfigure" ]; then
   fi
 fi
 
-if [ "$MODE" != "apply" ] && [ "$INTERACTIVE" = "1" ]; then
+if { [ "$MODE" = "install" ] || [ "$MODE" = "reconfigure" ]; } && [ "$INTERACTIVE" = "1" ]; then
   wizard_language
   wizard_position
   wizard_metrics
 fi
 
 validate_settings
+
+if [ "$MODE" = "export" ]; then
+  write_settings_file "$CLI_EXPORT"
+  ok "Settings exported: $CLI_EXPORT"
+  exit 0
+fi
+
+if [ -n "$CLI_SAVE_PROFILE" ]; then
+  profile_file="$PROFILES_DIR/$CLI_SAVE_PROFILE.conf"
+  write_settings_file "$profile_file"
+  ok "Profile saved: $CLI_SAVE_PROFILE ($profile_file)"
+fi
 
 header "Installing nvidia-overlay"
 ensure_packages

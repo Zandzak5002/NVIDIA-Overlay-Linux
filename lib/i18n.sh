@@ -56,6 +56,7 @@ t() {
       steam_step4) printf '4) Vul in: mangohud %%command%%' ;;
       steam_step5) printf '5) Sluit het venster; de overlay verschijnt bij de volgende start van de game.' ;;
       steam_note) printf 'Tip: Vul alleen mangohud %%command%% in, niet de volledige map van de game.' ;;
+      steam_auto_apply) printf 'Automatisch: nvidia-overlay --steam-apply (ongedaan maken: nvidia-overlay --steam-revert)' ;;
       *) printf '%s' "$key" ;;
     esac
   else
@@ -113,6 +114,7 @@ t() {
       steam_step4) printf '4) Enter: mangohud %%command%%' ;;
       steam_step5) printf '5) Close the window; the overlay appears the next time you launch the game.' ;;
       steam_note) printf 'Tip: Enter only mangohud %%command%%, not the full path to the game.' ;;
+      steam_auto_apply) printf 'Automatic: nvidia-overlay --steam-apply (undo: nvidia-overlay --steam-revert)' ;;
       *) printf '%s' "$key" ;;
     esac
   fi

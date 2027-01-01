@@ -6,6 +6,31 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Appearance options in the GUI, `settings.conf`, MangoHud config and desktop
+  overlay: background color, background opacity (0-100), text color, corner
+  radius (0-20) and text outline thickness (0-5).
+- Named profiles: `--profile NAME`, `--save-profile NAME`, `--delete-profile
+  NAME` and `--list-profiles`, plus profile load/save/delete controls in the
+  settings app.
+- Settings export/import: `--export FILE`, `--import FILE` and
+  Export/Import buttons in the settings app.
+- Steam launch options automation: `nvidia-overlay --steam-apply` adds
+  `mangohud %command%` to detected Steam games (including Flatpak Steam) and
+  `nvidia-overlay --steam-revert` restores the recorded previous launch
+  options. The changes file only stores paths, appids, names and launch
+  options; no Steam config backups are made.
+- Extra GPU Monitor data: per-process VRAM in MiB, separate fan RPM and VRAM
+  clock graphs, memory/limit temperatures when the driver reports them
+  (otherwise N/A), configurable refresh interval and CSV history export.
+- CLI quality-of-life options: `--version`, `--toggle`, `--reset`,
+  `--status --json`, `--gui`, `--monitor` and desktop entry actions for GPU
+  Monitor and toggling the overlay.
+- Generic launcher wrapper `~/.local/bin/nvidia-overlay-run` for Steam,
+  PrismLauncher, ATLauncher, Lutris, Heroic and other launchers.
+- NixOS module `services.nvidia-overlay.settings` option and a Home Manager
+  module (`homeManagerModules.default` / `homeManagerModules.nvidia-overlay`).
+- Automated GUI tests in `tests/gui-tests.py` and `tests/run-gui-tests.sh`.
+
 - GTK3 single-window settings app (`settings-gui.py`) with tabs for Display,
   Statistics and Appearance, replacing the YAD dialogs.
 - Live HUD preview that updates while changing position, style, metrics,

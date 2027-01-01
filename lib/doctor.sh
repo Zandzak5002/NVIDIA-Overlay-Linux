@@ -113,6 +113,11 @@ run_doctor() {
   else
     doctor_warn "Command wrapper missing: $BIN_WRAPPER"
   fi
+  if [ -x "$BIN_RUN" ]; then
+    doctor_ok "Launcher wrapper installed: $BIN_RUN"
+  else
+    doctor_warn "Launcher wrapper missing: $BIN_RUN"
+  fi
   case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
     *) doctor_warn "$HOME/.local/bin is not in PATH; log out and back in or add it to PATH" ;;

@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+
+import importlib.util
+import os
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk
+
+ROOT = sys.argv[1]
+TEMPLATES = os.path.join(ROOT, "templates")
+CONFIG_HOME = os.environ["XDG_CONFIG_HOME"]
+os.makedirs(os.path.join(CONFIG_HOME, "nvidia-overlay", "profiles"), exist_ok=True)
+
+spec = importlib.util.spec_from_file_location("settings_gui", os.path.join(TEMPLATES, "settings-gui.py"))
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+model = mod.model
+
+profile_settings = model.default_settings()
+profile_settings.update({"POSITION": "bottom-left", "STYLE": "nvidia", "METRICS": "fps gpu_usage gpu_temp gpu_fan"})
+model.save_settings(os.path.join(CONFIG_HOME, "nvidia-overlay", "profiles", "gaming.conf"), profile_settings)
+
+Gtk.init([])
+window = mod.SettingsWindow()
+window.show_all()
+
+assert window.get_title() == "NVIDIA-overlay settings"
+assert "gaming" in window.list_profile_names()
+window.refresh_profiles("gaming")
+window.on_load_profile(None)
+assert window.active_id(window.position_combo) == "bottom-left"
+assert window.active_id(window.style_combo) == "nvidia"
+window.style_combo.set_active_id("clean")
+assert int(window.bg_alpha_spin.get_value()) == 0
+window.style_combo.set_active_id("nvidia")
+assert int(window.bg_alpha_spin.get_value()) == 55
+window.bg_alpha_spin.set_value(42)
+window.round_spin.set_value(12)
+window.outline_spin.set_value(2.5)
+window.font_spin.set_value(18)
+settings = window.current_settings()
+assert settings["BACKGROUND_ALPHA"] == "42"
+assert settings["ROUND_CORNERS"] == "12"
+assert settings["OUTLINE_THICKNESS"] == "2.5"
+assert settings["STYLE"] == "nvidia"
+window.update_preview()
+
+window.language_combo.set_active_id("nl")
+assert window.get_title() == "NVIDIA-overlay instellingen"
+assert window.profile_save_button.get_label() == "Opslaan als..."
+assert window.monitor_export_button.get_label() == "CSV exporteren"
+assert window.notebook.get_tab_label_text(window.tabs["monitor"]) == "GPU-monitor"
+window.language_combo.set_active_id("en")
+assert window.get_title() == "NVIDIA-overlay settings"
+
+window.start_monitor()
+state = {"ticks": 0}
+
+
+def check():
+    state["ticks"] += 1
+    if state["ticks"] < 14:
+        return True
+    sample = window.monitor_latest
+    assert sample.get("name"), sample
+    assert "temp_memory" in sample and "temp_limit" in sample
+    assert sample.get("fan_rpm") is not None
+    assert len(window.graph_cards) == 10
+    assert len(window.graph_cards["fan_rpm"].samples) > 0
+    processes = sample.get("processes") or []
+    assert processes
+    assert "vram_mib" in processes[0]
+    rows = list(window.monitor_store)
+    assert rows and len(list(rows[0])) == 6
+    csv_path = os.path.join(CONFIG_HOME, "monitor-export.csv")
+    assert window.export_history_csv(csv_path)
+    with open(csv_path, "r", encoding="utf-8") as handle:
+        header = handle.readline().strip()
+        data_line = handle.readline().strip()
+    assert "fan_rpm" in header and "vram_clock" in header
+    assert data_line
+    print("GUI tests ok", flush=True)
+    window.destroy()
+    Gtk.main_quit()
+    return False
+
+
+GLib.timeout_add(500, check)
+Gtk.main()

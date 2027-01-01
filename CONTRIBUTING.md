@@ -19,12 +19,18 @@ Run the local checks:
 ```bash
 ./tests/check.sh
 ./tests/run-tests.sh
+./tests/run-gui-tests.sh
 ```
 
 `tests/check.sh` validates shell syntax, Python compilation, shellcheck (when
-installed) and `nix flake check`. `tests/run-tests.sh` runs the installer in a
-temporary home directory and checks configuration generation, settings
-handling, doctor output, uninstall and the settings model.
+installed), `nix flake check` and the GUI tests (set
+`NVIDIA_OVERLAY_SKIP_GUI=1` to skip the GUI tests). `tests/run-tests.sh` runs
+the installer in a temporary home directory and checks configuration
+generation, settings handling, profiles, export/import, reset, doctor output,
+steam config handling, uninstall and the settings model.
+`tests/run-gui-tests.sh` opens the GTK window (using `xvfb-run` when no
+display is available) and checks the settings UI, profiles, language switch,
+GPU monitor sampling and CSV export.
 
 ## Manual testing
 

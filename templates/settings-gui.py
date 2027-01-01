@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 
+import csv
 import cairo
 import gi
 
@@ -56,6 +57,23 @@ TEXT = {
         "show_labels": "Show labels (FPS, GPU, CPU, ...)",
         "show_separators": "Show separators (|) between groups when labels are off",
         "language": "Language",
+        "profile": "Profile",
+        "profile_default": "Default",
+        "profile_load": "Load",
+        "profile_save": "Save as...",
+        "profile_delete": "Delete",
+        "profile_name": "Profile name",
+        "profile_loaded": "Profile loaded; press Save to apply.",
+        "profile_saved": "Profile saved: {name}",
+        "profile_deleted": "Profile deleted: {name}",
+        "profile_invalid": "Use only letters, digits, dots, dashes and underscores.",
+        "export_settings": "Export...",
+        "import_settings": "Import...",
+        "settings_imported": "Settings imported; press Save to apply.",
+        "settings_exported": "Settings exported to {path}",
+        "settings_error": "Could not read or write the settings file.",
+        "ok": "OK",
+        "cancel": "Cancel",
         "style_clean": "Clean (small, transparent, white)",
         "style_nvidia": "NVIDIA App (colored on dark bar)",
         "preset_nvidia": "NVIDIA App",
@@ -66,6 +84,11 @@ TEXT = {
         "language_en": "English",
         "language_nl": "Nederlands",
         "color": "Accent color (NVIDIA style)",
+        "bg_color": "Background color",
+        "bg_alpha": "Background opacity (0-100)",
+        "text_color": "Text color",
+        "round_corners": "Corner radius (0-20)",
+        "outline_thickness": "Text outline thickness (NVIDIA style)",
         "font_size": "Font size (8-64)",
         "offset_x": "Horizontal distance from edge (px)",
         "offset_y": "Vertical distance from edge (px)",
@@ -109,6 +132,8 @@ TEXT = {
         "monitor_graph_temp": "Temperature (°C)",
         "monitor_graph_power": "Power (W)",
         "monitor_graph_fan": "Fan speed (%)",
+        "monitor_graph_fan_rpm": "Fan speed (RPM)",
+        "monitor_graph_vram_clock": "VRAM clock (MHz)",
         "monitor_graph_clock": "GPU clock (MHz)",
         "monitor_graph_cpu": "CPU usage (%)",
         "monitor_graph_ram": "RAM usage (%)",
@@ -118,6 +143,13 @@ TEXT = {
         "monitor_process": "Process",
         "monitor_sm": "GPU %",
         "monitor_mem": "MEM %",
+        "monitor_process_vram": "VRAM",
+        "monitor_refresh": "Refresh (s)",
+        "monitor_export": "Export CSV",
+        "monitor_exported": "GPU history exported to {path}",
+        "monitor_export_failed": "Could not export the GPU history.",
+        "monitor_save": "Save",
+        "monitor_cancel": "Cancel",
         "monitor_no_processes": "No GPU processes found",
         "monitor_pause": "Pause",
         "monitor_resume": "Resume",
@@ -176,6 +208,23 @@ TEXT = {
         "show_labels": "Labels tonen (FPS, GPU, CPU, ...)",
         "show_separators": "Scheidingstekens (|) tussen groepen tonen zonder labels",
         "language": "Taal",
+        "profile": "Profiel",
+        "profile_default": "Standaard",
+        "profile_load": "Laden",
+        "profile_save": "Opslaan als...",
+        "profile_delete": "Verwijderen",
+        "profile_name": "Profielnaam",
+        "profile_loaded": "Profiel geladen; druk op Opslaan om toe te passen.",
+        "profile_saved": "Profiel opgeslagen: {name}",
+        "profile_deleted": "Profiel verwijderd: {name}",
+        "profile_invalid": "Gebruik alleen letters, cijfers, punten, streepjes en liggende streepjes.",
+        "export_settings": "Exporteren...",
+        "import_settings": "Importeren...",
+        "settings_imported": "Instellingen geïmporteerd; druk op Opslaan om toe te passen.",
+        "settings_exported": "Instellingen geëxporteerd naar {path}",
+        "settings_error": "Kon het instellingenbestand niet lezen of schrijven.",
+        "ok": "OK",
+        "cancel": "Annuleren",
         "style_clean": "Clean (klein, transparant, wit)",
         "style_nvidia": "NVIDIA App (gekleurd op donkere balk)",
         "preset_nvidia": "NVIDIA App",
@@ -186,6 +235,11 @@ TEXT = {
         "language_en": "English",
         "language_nl": "Nederlands",
         "color": "Accentkleur (NVIDIA-stijl)",
+        "bg_color": "Achtergrondkleur",
+        "bg_alpha": "Achtergronddekking (0-100)",
+        "text_color": "Tekstkleur",
+        "round_corners": "Hoekradius (0-20)",
+        "outline_thickness": "Tekstrandikte (NVIDIA-stijl)",
         "font_size": "Lettergrootte (8-64)",
         "offset_x": "Horizontale afstand tot rand (px)",
         "offset_y": "Verticale afstand tot rand (px)",
@@ -229,6 +283,8 @@ TEXT = {
         "monitor_graph_temp": "Temperatuur (°C)",
         "monitor_graph_power": "Vermogen (W)",
         "monitor_graph_fan": "Fansnelheid (%)",
+        "monitor_graph_fan_rpm": "Fansnelheid (RPM)",
+        "monitor_graph_vram_clock": "VRAM-klok (MHz)",
         "monitor_graph_clock": "GPU-klok (MHz)",
         "monitor_graph_cpu": "CPU-gebruik (%)",
         "monitor_graph_ram": "RAM-gebruik (%)",
@@ -238,6 +294,13 @@ TEXT = {
         "monitor_process": "Proces",
         "monitor_sm": "GPU %",
         "monitor_mem": "MEM %",
+        "monitor_process_vram": "VRAM",
+        "monitor_refresh": "Vernieuwen (s)",
+        "monitor_export": "CSV exporteren",
+        "monitor_exported": "GPU-geschiedenis geëxporteerd naar {path}",
+        "monitor_export_failed": "Kon de GPU-geschiedenis niet exporteren.",
+        "monitor_save": "Opslaan",
+        "monitor_cancel": "Annuleren",
         "monitor_no_processes": "Geen GPU-processen gevonden",
         "monitor_pause": "Pauzeren",
         "monitor_resume": "Hervatten",
@@ -352,6 +415,10 @@ def list_monitors():
     return result
 
 
+def rgba_to_hex(rgba):
+    return f"{int(round(rgba.red * 255)):02X}{int(round(rgba.green * 255)):02X}{int(round(rgba.blue * 255)):02X}"
+
+
 def hex_to_rgb(color):
     value = color.lstrip("#")
     try:
@@ -394,6 +461,8 @@ class GraphCard(Gtk.Box):
             return f"{value:.1f} W"
         if self.unit == "MHz":
             return f"{value:.0f} MHz"
+        if self.unit == "RPM":
+            return f"{value:.0f} RPM"
         return f"{value:.1f} {self.unit}".strip()
 
     def add_sample(self, value):
@@ -512,6 +581,7 @@ class SettingsWindow(Gtk.Window):
         self.tabs = {}
         self.monitor_options = []
         self.position_options = []
+        self.previous_style = self.settings.get("STYLE", "clean")
         self.monitor_cards = {}
         self.graph_cards = {}
         self.monitor_columns = []
@@ -523,10 +593,19 @@ class SettingsWindow(Gtk.Window):
         self.monitor_latest = {}
         self.monitor_store = None
         self.monitor_timer_id = None
+        self.monitor_interval = 1.0
         self.pause_button = None
         self.monitor_reset_button = None
         self.monitor_copy_button = None
+        self.monitor_export_button = None
         self.monitor_info_label = None
+        self.refresh_spin = None
+        self.profile_combo = None
+        self.profile_load_button = None
+        self.profile_save_button = None
+        self.profile_delete_button = None
+        self.export_button = None
+        self.import_button = None
 
         self.set_default_size(940, 760)
         self.set_border_width(12)
@@ -583,6 +662,12 @@ class SettingsWindow(Gtk.Window):
         self.defaults_button = Gtk.Button()
         self.defaults_button.connect("clicked", self.on_defaults)
         buttons.pack_start(self.defaults_button, False, False, 0)
+        self.export_button = Gtk.Button()
+        self.export_button.connect("clicked", self.on_export_settings)
+        buttons.pack_start(self.export_button, False, False, 0)
+        self.import_button = Gtk.Button()
+        self.import_button.connect("clicked", self.on_import_settings)
+        buttons.pack_start(self.import_button, False, False, 0)
         spacer = Gtk.Box()
         buttons.pack_start(spacer, True, True, 0)
         self.close_button = Gtk.Button()
@@ -601,6 +686,7 @@ class SettingsWindow(Gtk.Window):
         outer.pack_start(self.status_label, False, False, 0)
 
         self.populate_from_settings(self.settings)
+        self.refresh_profiles()
         self.retranslate()
         self.update_preview()
         self.monitor_timer_id = GLib.timeout_add(250, self.poll_monitor)
@@ -658,6 +744,22 @@ class SettingsWindow(Gtk.Window):
         grid.attach(self.language_combo, 1, row, 1, 1)
         row += 1
 
+        grid.attach(self.make_label("profile"), 0, row, 1, 1)
+        profile_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.profile_combo = Gtk.ComboBoxText()
+        profile_box.pack_start(self.profile_combo, True, True, 0)
+        self.profile_load_button = Gtk.Button()
+        self.profile_load_button.connect("clicked", self.on_load_profile)
+        profile_box.pack_start(self.profile_load_button, False, False, 0)
+        self.profile_save_button = Gtk.Button()
+        self.profile_save_button.connect("clicked", self.on_save_profile)
+        profile_box.pack_start(self.profile_save_button, False, False, 0)
+        self.profile_delete_button = Gtk.Button()
+        self.profile_delete_button.connect("clicked", self.on_delete_profile)
+        profile_box.pack_start(self.profile_delete_button, False, False, 0)
+        grid.attach(profile_box, 1, row, 1, 1)
+        row += 1
+
         self.desktop_check = Gtk.CheckButton()
         self.desktop_check.connect("toggled", self.on_simple_changed)
         grid.attach(self.desktop_check, 0, row, 2, 1)
@@ -706,6 +808,37 @@ class SettingsWindow(Gtk.Window):
         grid.attach(self.color_button, 1, row, 1, 1)
         row += 1
 
+        grid.attach(self.make_label("bg_color"), 0, row, 1, 1)
+        self.bg_color_button = Gtk.ColorButton()
+        self.bg_color_button.connect("color-set", self.on_color_set)
+        grid.attach(self.bg_color_button, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("bg_alpha"), 0, row, 1, 1)
+        self.bg_alpha_spin = Gtk.SpinButton.new_with_range(0, 100, 1)
+        self.bg_alpha_spin.connect("value-changed", self.on_spin_changed)
+        grid.attach(self.bg_alpha_spin, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("text_color"), 0, row, 1, 1)
+        self.text_color_button = Gtk.ColorButton()
+        self.text_color_button.connect("color-set", self.on_color_set)
+        grid.attach(self.text_color_button, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("round_corners"), 0, row, 1, 1)
+        self.round_spin = Gtk.SpinButton.new_with_range(0, 20, 1)
+        self.round_spin.connect("value-changed", self.on_spin_changed)
+        grid.attach(self.round_spin, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("outline_thickness"), 0, row, 1, 1)
+        self.outline_spin = Gtk.SpinButton.new_with_range(0, 5, 0.5)
+        self.outline_spin.set_digits(1)
+        self.outline_spin.connect("value-changed", self.on_spin_changed)
+        grid.attach(self.outline_spin, 1, row, 1, 1)
+        row += 1
+
         grid.attach(self.make_label("font_size"), 0, row, 1, 1)
         self.font_spin = Gtk.SpinButton.new_with_range(8, 64, 1)
         self.font_spin.connect("value-changed", self.on_spin_changed)
@@ -743,6 +876,16 @@ class SettingsWindow(Gtk.Window):
         self.monitor_info_label.set_line_wrap(True)
         self.monitor_info_label.set_text(self.t("monitor_waiting"))
         toolbar.pack_start(self.monitor_info_label, True, True, 0)
+        refresh_label = Gtk.Label()
+        self.label_widgets["monitor_refresh"] = refresh_label
+        toolbar.pack_start(refresh_label, False, False, 0)
+        self.refresh_spin = Gtk.SpinButton.new_with_range(1, 10, 1)
+        self.refresh_spin.set_value(1)
+        self.refresh_spin.connect("value-changed", self.on_refresh_changed)
+        toolbar.pack_start(self.refresh_spin, False, False, 0)
+        self.monitor_export_button = Gtk.Button()
+        self.monitor_export_button.connect("clicked", self.on_export_csv)
+        toolbar.pack_end(self.monitor_export_button, False, False, 0)
         self.monitor_copy_button = Gtk.Button()
         self.monitor_copy_button.connect("clicked", self.on_copy_stats)
         toolbar.pack_end(self.monitor_copy_button, False, False, 0)
@@ -794,7 +937,9 @@ class SettingsWindow(Gtk.Window):
             ("temp", "monitor_graph_temp", "#f59e0b", "\u00b0C", None),
             ("power", "monitor_graph_power", "#a855f7", "W", None),
             ("fan", "monitor_graph_fan", "#06b6d4", "%", 100),
+            ("fan_rpm", "monitor_graph_fan_rpm", "#14b8a6", "RPM", None),
             ("clock", "monitor_graph_clock", "#10b981", "MHz", None),
+            ("vram_clock", "monitor_graph_vram_clock", "#22c55e", "MHz", None),
             ("cpu", "monitor_graph_cpu", "#ef4444", "%", 100),
             ("ram", "monitor_graph_ram", "#8b5cf6", "%", 100),
         ]
@@ -810,14 +955,15 @@ class SettingsWindow(Gtk.Window):
         self.label_widgets["monitor_processes"] = processes_title
         box.pack_start(processes_title, False, False, 0)
 
-        self.monitor_store = Gtk.ListStore(str, str, str, str, str)
+        self.monitor_store = Gtk.ListStore(str, str, str, str, str, str)
         tree = Gtk.TreeView(model=self.monitor_store)
         columns = [
             ("monitor_pid", 0, 70),
             ("monitor_type", 1, 60),
-            ("monitor_process", 2, 360),
+            ("monitor_process", 2, 320),
             ("monitor_sm", 3, 70),
             ("monitor_mem", 4, 70),
+            ("monitor_process_vram", 5, 90),
         ]
         for key, column_index, width in columns:
             renderer = Gtk.CellRendererText()
@@ -885,7 +1031,7 @@ class SettingsWindow(Gtk.Window):
             except Exception:
                 pass
             elapsed = time.time() - started
-            stop_event.wait(max(0.2, 1.0 - elapsed))
+            stop_event.wait(max(0.2, self.monitor_interval - elapsed))
 
     def poll_monitor(self):
         latest = None
@@ -933,7 +1079,14 @@ class SettingsWindow(Gtk.Window):
         if vram_used is not None and vram_total is not None:
             vram_sub = f"{vram_used / 1024.0:.1f} / {vram_total / 1024.0:.1f} GiB"
         self.set_monitor_card("vram", self.format_metric(sample.get("vram_pct"), 0, "%"), vram_sub)
-        self.set_monitor_card("temp", self.format_metric(sample.get("temp"), 0, " \u00b0C"), "GPU")
+        temp_parts = []
+        if sample.get("temp_memory") is not None:
+            temp_parts.append(f"memory {sample.get('temp_memory'):.0f} \u00b0C")
+        if sample.get("temp_limit") is not None:
+            temp_parts.append(f"limit {sample.get('temp_limit'):.0f} \u00b0C")
+        if not temp_parts:
+            temp_parts.append("GPU")
+        self.set_monitor_card("temp", self.format_metric(sample.get("temp"), 0, " \u00b0C"), "  \u00b7  ".join(temp_parts))
         power_sub = ""
         if sample.get("power_limit") is not None:
             power_sub = f"limit {sample.get('power_limit'):.0f} W"
@@ -965,19 +1118,15 @@ class SettingsWindow(Gtk.Window):
             "temp": sample.get("temp"),
             "power": sample.get("power"),
             "fan": sample.get("fan"),
+            "fan_rpm": fan_rpm,
             "clock": sample.get("clock_graphics"),
+            "vram_clock": sample.get("clock_memory"),
             "cpu": sample.get("cpu_usage"),
             "ram": sample.get("ram_pct"),
         }
         for key, value in graph_values.items():
             if key in self.graph_cards:
                 self.graph_cards[key].add_sample(value)
-        if "fan" in self.graph_cards and fan_rpm is not None:
-            fan_pct = sample.get("fan")
-            if fan_pct is not None:
-                self.graph_cards["fan"].value_label.set_text(f"{fan_pct:.0f}% \u00b7 {fan_rpm:.0f} RPM")
-            else:
-                self.graph_cards["fan"].value_label.set_text(f"{fan_rpm:.0f} RPM")
 
         store = self.monitor_store
         if store is not None:
@@ -986,6 +1135,13 @@ class SettingsWindow(Gtk.Window):
             for process in processes:
                 sm = process.get("sm")
                 mem = process.get("mem")
+                vram = process.get("vram_mib")
+                if vram is None:
+                    vram_text = "-"
+                elif vram >= 1024:
+                    vram_text = f"{vram / 1024.0:.1f} GiB"
+                else:
+                    vram_text = f"{vram:.0f} MiB"
                 store.append(
                     [
                         process.get("pid", ""),
@@ -993,10 +1149,11 @@ class SettingsWindow(Gtk.Window):
                         process.get("command", ""),
                         "-" if sm is None else f"{sm:.0f}%",
                         "-" if mem is None else f"{mem:.0f}%",
+                        vram_text,
                     ]
                 )
             if not processes:
-                store.append(["", "", self.t("monitor_no_processes"), "", ""])
+                store.append(["", "", self.t("monitor_no_processes"), "", "", ""])
 
     def on_toggle_monitor_pause(self, button):
         self.monitor_paused = not self.monitor_paused
@@ -1033,11 +1190,79 @@ class SettingsWindow(Gtk.Window):
             for process in processes:
                 sm = "-" if process.get("sm") is None else f"{process.get('sm'):.0f}%"
                 mem = "-" if process.get("mem") is None else f"{process.get('mem'):.0f}%"
-                lines.append(f"  {process.get('pid')}  {process.get('type')}  {sm}  {mem}  {process.get('command')}")
+                vram = process.get("vram_mib")
+                vram_text = "-" if vram is None else f"{vram:.0f} MiB"
+                lines.append(f"  {process.get('pid')}  {process.get('type')}  {sm}  {mem}  {vram_text}  {process.get('command')}")
         clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         clipboard.set_text("\n".join(lines), -1)
         clipboard.store()
         self.set_status("monitor_copied")
+
+    def on_refresh_changed(self, spin):
+        self.monitor_interval = float(spin.get_value())
+
+    def on_export_csv(self, button):
+        dialog = Gtk.FileChooserDialog(
+            title=self.t("monitor_export"),
+            transient_for=self,
+            action=Gtk.FileChooserAction.SAVE,
+        )
+        dialog.add_buttons(
+            self.t("monitor_cancel"),
+            Gtk.ResponseType.CANCEL,
+            self.t("monitor_save"),
+            Gtk.ResponseType.ACCEPT,
+        )
+        dialog.set_do_overwrite_confirmation(True)
+        dialog.set_current_name(f"nvidia-overlay-gpu-{time.strftime('%Y%m%d-%H%M%S')}.csv")
+        response = dialog.run()
+        filename = dialog.get_filename()
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT or not filename:
+            return
+        if not filename.lower().endswith(".csv"):
+            filename += ".csv"
+        if self.export_history_csv(filename):
+            self.set_status("monitor_exported", path=filename)
+        else:
+            self.set_status("monitor_export_failed")
+
+    def export_history_csv(self, filename):
+        columns = [
+            ("gpu", "gpu_util"),
+            ("vram", "vram_pct"),
+            ("temp", "temp"),
+            ("power", "power"),
+            ("fan", "fan"),
+            ("fan_rpm", "fan_rpm"),
+            ("clock", "clock_graphics"),
+            ("vram_clock", "clock_memory"),
+            ("cpu", "cpu_usage"),
+            ("ram", "ram_pct"),
+        ]
+        try:
+            max_len = max(
+                (len(self.graph_cards[key].samples) for key, _ in columns if key in self.graph_cards),
+                default=0,
+            )
+            with open(filename, "w", encoding="utf-8", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([key for key, _ in columns])
+                for index in range(max_len):
+                    row = []
+                    for key, _field in columns:
+                        card = self.graph_cards.get(key)
+                        value = None
+                        if card is not None:
+                            offset = max_len - len(card.samples)
+                            sample_index = index - offset
+                            if 0 <= sample_index < len(card.samples):
+                                value = card.samples[sample_index]
+                        row.append("" if value is None else f"{value:.2f}")
+                    writer.writerow(row)
+            return True
+        except OSError:
+            return False
 
     def on_window_destroy(self, widget):
         if self.monitor_stop is not None:
@@ -1072,11 +1297,22 @@ class SettingsWindow(Gtk.Window):
         rgba = Gdk.RGBA()
         rgba.parse("#" + settings["ACCENT"])
         self.color_button.set_rgba(rgba)
+        rgba.parse("#" + settings["BACKGROUND_COLOR"])
+        self.bg_color_button.set_rgba(rgba)
+        rgba.parse("#" + settings["TEXT_COLOR"])
+        self.text_color_button.set_rgba(rgba)
+        alpha = settings.get("BACKGROUND_ALPHA", "auto")
+        if not str(alpha).isdigit():
+            alpha = 0 if settings["STYLE"] == "clean" else 55
+        self.bg_alpha_spin.set_value(int(alpha))
+        self.round_spin.set_value(int(settings["ROUND_CORNERS"]))
+        self.outline_spin.set_value(float(settings["OUTLINE_THICKNESS"]))
         self.font_spin.set_value(int(settings["FONT_SIZE"]))
         self.offset_x_spin.set_value(int(settings["OFFSET_X"]))
         self.offset_y_spin.set_value(int(settings["OFFSET_Y"]))
         self.gpu_entry.set_text(settings.get("GPU_LABEL", ""))
         self.color_button.set_sensitive(settings["STYLE"] == "nvidia")
+        self.previous_style = settings["STYLE"]
         self.updating = False
 
     def rebuild_combos(self):
@@ -1138,6 +1374,15 @@ class SettingsWindow(Gtk.Window):
             self.monitor_reset_button.set_label(self.t("monitor_reset"))
         if self.monitor_copy_button is not None:
             self.monitor_copy_button.set_label(self.t("monitor_copy"))
+        if self.monitor_export_button is not None:
+            self.monitor_export_button.set_label(self.t("monitor_export"))
+        if self.profile_load_button is not None:
+            self.profile_load_button.set_label(self.t("profile_load"))
+            self.profile_save_button.set_label(self.t("profile_save"))
+            self.profile_delete_button.set_label(self.t("profile_delete"))
+            self.export_button.set_label(self.t("export_settings"))
+            self.import_button.set_label(self.t("import_settings"))
+            self.refresh_profiles(self.active_id(self.profile_combo))
         if self.monitor_info_label is not None and not self.monitor_latest:
             self.monitor_info_label.set_text(self.t("monitor_waiting"))
         labels = TEXT.get(self.language, TEXT["en"])["metric_labels"]
@@ -1184,11 +1429,9 @@ class SettingsWindow(Gtk.Window):
         return [metric for metric in model.ALL_METRICS if self.metric_checks[metric].get_active()]
 
     def current_settings(self):
-        rgba = self.color_button.get_rgba()
-        red = int(round(rgba.red * 255))
-        green = int(round(rgba.green * 255))
-        blue = int(round(rgba.blue * 255))
-        accent = f"{red:02X}{green:02X}{blue:02X}"
+        accent = rgba_to_hex(self.color_button.get_rgba())
+        background_color = rgba_to_hex(self.bg_color_button.get_rgba())
+        text_color = rgba_to_hex(self.text_color_button.get_rgba())
         settings = dict(self.settings)
         settings.update(
             {
@@ -1202,6 +1445,11 @@ class SettingsWindow(Gtk.Window):
                 "SHOW_SEPARATORS": "1" if self.separators_check.get_active() else "0",
                 "METRICS": " ".join(self.current_metrics()),
                 "ACCENT": accent,
+                "BACKGROUND_COLOR": background_color,
+                "BACKGROUND_ALPHA": str(int(self.bg_alpha_spin.get_value())),
+                "TEXT_COLOR": text_color,
+                "ROUND_CORNERS": str(int(self.round_spin.get_value())),
+                "OUTLINE_THICKNESS": f"{float(self.outline_spin.get_value()):.1f}",
                 "FONT_SIZE": str(int(self.font_spin.get_value())),
                 "OFFSET_X": str(int(self.offset_x_spin.get_value())),
                 "OFFSET_Y": str(int(self.offset_y_spin.get_value())),
@@ -1210,11 +1458,166 @@ class SettingsWindow(Gtk.Window):
         )
         return settings
 
+    def profiles_dir(self):
+        return os.path.join(CONFIG_DIR, "profiles")
+
+    def list_profile_names(self):
+        try:
+            names = []
+            for entry in sorted(os.listdir(self.profiles_dir())):
+                if entry.endswith(".conf") and os.path.isfile(os.path.join(self.profiles_dir(), entry)):
+                    names.append(entry[:-5])
+            return names
+        except OSError:
+            return []
+
+    def refresh_profiles(self, select=None):
+        if self.profile_combo is None:
+            return
+        previous = select if select is not None else self.active_id(self.profile_combo)
+        self.profile_combo.remove_all()
+        self.profile_combo.append("", self.t("profile_default"))
+        names = self.list_profile_names()
+        for name in names:
+            self.profile_combo.append(name, name)
+        if previous and previous in names:
+            self.profile_combo.set_active_id(previous)
+        else:
+            self.profile_combo.set_active(0)
+
+    def ask_profile_name(self):
+        dialog = Gtk.Dialog(title=self.t("profile_name"), transient_for=self, modal=True)
+        dialog.add_buttons(self.t("cancel"), Gtk.ResponseType.CANCEL, self.t("ok"), Gtk.ResponseType.OK)
+        entry = Gtk.Entry()
+        entry.set_activates_default(True)
+        dialog.get_content_area().set_border_width(12)
+        dialog.get_content_area().pack_start(Gtk.Label(label=self.t("profile_name"), xalign=0), False, False, 6)
+        dialog.get_content_area().pack_start(entry, False, False, 0)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        dialog.show_all()
+        response = dialog.run()
+        name = entry.get_text().strip()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK:
+            return None
+        if not name or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for char in name):
+            self.set_status("profile_invalid")
+            return None
+        return name
+
+    def on_load_profile(self, button):
+        name = self.active_id(self.profile_combo)
+        if not name:
+            self.set_status("profile_loaded")
+            return
+        path = os.path.join(self.profiles_dir(), name + ".conf")
+        if not os.path.isfile(path):
+            self.set_status("settings_error")
+            return
+        loaded = model.parse_settings(path)
+        loaded["GPU_PCI"] = self.settings.get("GPU_PCI", loaded.get("GPU_PCI", ""))
+        if not loaded.get("GPU_LABEL"):
+            loaded["GPU_LABEL"] = self.settings.get("GPU_LABEL", "")
+        self.settings = loaded
+        self.populate_from_settings(loaded)
+        self.update_preview()
+        self.set_status("profile_loaded")
+
+    def on_save_profile(self, button):
+        name = self.ask_profile_name()
+        if not name:
+            return
+        path = os.path.join(self.profiles_dir(), name + ".conf")
+        try:
+            model.save_settings(path, self.current_settings())
+        except OSError:
+            self.set_status("settings_error")
+            return
+        self.refresh_profiles(name)
+        self.set_status("profile_saved", name=name)
+
+    def on_delete_profile(self, button):
+        name = self.active_id(self.profile_combo)
+        if not name:
+            return
+        path = os.path.join(self.profiles_dir(), name + ".conf")
+        try:
+            if os.path.isfile(path):
+                os.remove(path)
+        except OSError:
+            self.set_status("settings_error")
+            return
+        self.refresh_profiles()
+        self.set_status("profile_deleted", name=name)
+
+    def on_export_settings(self, button):
+        dialog = Gtk.FileChooserDialog(
+            title=self.t("export_settings"),
+            transient_for=self,
+            action=Gtk.FileChooserAction.SAVE,
+        )
+        dialog.add_buttons(self.t("cancel"), Gtk.ResponseType.CANCEL, self.t("ok"), Gtk.ResponseType.ACCEPT)
+        dialog.set_do_overwrite_confirmation(True)
+        dialog.set_current_name("nvidia-overlay-settings.conf")
+        response = dialog.run()
+        filename = dialog.get_filename()
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT or not filename:
+            return
+        try:
+            with open(filename, "w", encoding="utf-8") as handle:
+                handle.write(model.render_settings(self.current_settings()))
+        except OSError:
+            self.set_status("settings_error")
+            return
+        self.set_status("settings_exported", path=filename)
+
+    def on_import_settings(self, button):
+        dialog = Gtk.FileChooserDialog(
+            title=self.t("import_settings"),
+            transient_for=self,
+            action=Gtk.FileChooserAction.OPEN,
+        )
+        dialog.add_buttons(self.t("cancel"), Gtk.ResponseType.CANCEL, self.t("ok"), Gtk.ResponseType.ACCEPT)
+        response = dialog.run()
+        filename = dialog.get_filename()
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT or not filename:
+            return
+        try:
+            with open(filename, "r", encoding="utf-8") as handle:
+                content = handle.read()
+            tmp_path = os.path.join(os.environ.get("TMPDIR") or "/tmp", f"nvidia-overlay-import-{os.getpid()}.conf")
+            with open(tmp_path, "w", encoding="utf-8") as handle:
+                handle.write(content)
+            imported = model.parse_settings(tmp_path)
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        except OSError:
+            self.set_status("settings_error")
+            return
+        imported["GPU_PCI"] = self.settings.get("GPU_PCI", imported.get("GPU_PCI", ""))
+        self.settings = imported
+        self.populate_from_settings(imported)
+        self.refresh_profiles()
+        self.update_preview()
+        self.set_status("settings_imported")
+
     def on_position_changed(self, combo):
         self.update_preview()
 
     def on_style_changed(self, combo):
         style = self.active_id(self.style_combo)
+        previous = getattr(self, "previous_style", style)
+        if not self.updating and previous != style:
+            alpha = int(self.bg_alpha_spin.get_value())
+            if previous == "clean" and style == "nvidia" and alpha == 0:
+                self.bg_alpha_spin.set_value(55)
+            elif previous == "nvidia" and style == "clean" and alpha == 55:
+                self.bg_alpha_spin.set_value(0)
+        self.previous_style = style
         self.color_button.set_sensitive(style == "nvidia")
         self.update_preview()
 
@@ -1271,6 +1674,7 @@ class SettingsWindow(Gtk.Window):
         show_separators = settings["SHOW_SEPARATORS"] == "1"
         style = settings["STYLE"]
         accent = "#" + settings["ACCENT"]
+        text_color = "#" + settings["TEXT_COLOR"]
         items = []
         plain_items = []
         last_group = None
@@ -1280,20 +1684,20 @@ class SettingsWindow(Gtk.Window):
                 continue
             value = SAMPLE_VALUES.get(metric, "N/A")
             if style == "clean":
-                color = "#FFFFFF"
+                color = text_color
                 weight = "bold"
             else:
                 if metric in ("fps", "fps_1pct", "frametime", "frametime_graph", "vram") or metric.startswith("gpu"):
                     color = accent
                 else:
-                    color = "#FFFFFF"
+                    color = text_color
                 weight = "normal"
             label_esc = GLib.markup_escape_text(label)
             value_esc = GLib.markup_escape_text(value)
             if show_labels:
                 items.append(
                     f'<span foreground="{color}" weight="normal">{label_esc}</span> '
-                    f'<span foreground="#FFFFFF" weight="{weight}">{value_esc}</span>'
+                    f'<span foreground="{text_color}" weight="{weight}">{value_esc}</span>'
                 )
                 plain_items.append(
                     f'<span weight="normal">{label_esc}</span> '
@@ -1302,9 +1706,9 @@ class SettingsWindow(Gtk.Window):
             else:
                 group = metric_group(metric)
                 if show_separators and last_group is not None and group != last_group:
-                    items.append('<span foreground="#FFFFFF" weight="normal">|</span>')
+                    items.append(f'<span foreground="{text_color}" weight="normal">|</span>')
                     plain_items.append('<span weight="normal">|</span>')
-                items.append(f'<span foreground="#FFFFFF" weight="{weight}">{value_esc}</span>')
+                items.append(f'<span foreground="{text_color}" weight="{weight}">{value_esc}</span>')
                 plain_items.append(f'<span weight="{weight}">{value_esc}</span>')
                 last_group = group
         return "  ".join(items), "  ".join(plain_items), settings
@@ -1323,6 +1727,7 @@ class SettingsWindow(Gtk.Window):
         if not markup:
             return False
         style = settings["STYLE"]
+        alpha = max(0, min(100, int(settings["BACKGROUND_ALPHA"]))) / 100.0
         ctx = widget.get_pango_context()
         font_size = max(7, min(12, round(int(settings["FONT_SIZE"]) * 0.55)))
         max_text_width = max(40, width - 24)
@@ -1338,8 +1743,8 @@ class SettingsWindow(Gtk.Window):
         if layout is None:
             return False
         text_width, text_height = layout.get_pixel_size()
-        pad_x = 8 if style == "nvidia" else 3
-        pad_y = 5 if style == "nvidia" else 3
+        pad_x = 8 if (style == "nvidia" or alpha > 0) else 3
+        pad_y = 5 if (style == "nvidia" or alpha > 0) else 3
         bar_width = min(width - 8, text_width + pad_x * 2)
         bar_height = text_height + pad_y * 2
         offset_x = min(max(int(settings["OFFSET_X"]), 0), 250) * 0.08
@@ -1365,21 +1770,26 @@ class SettingsWindow(Gtk.Window):
         else:
             x = (width - bar_width) / 2
             y = height - bar_height - 4 - offset_y
-        if style == "nvidia":
-            rounded_rect(cr, x, y, bar_width, bar_height, 4)
-            cr.set_source_rgba(0, 0, 0, 0.55)
+        if alpha > 0:
+            radius = min(float(settings["ROUND_CORNERS"]), bar_height / 2.0)
+            bg_red, bg_green, bg_blue = hex_to_rgb("#" + settings["BACKGROUND_COLOR"])
+            rounded_rect(cr, x, y, bar_width, bar_height, radius)
+            cr.set_source_rgba(bg_red, bg_green, bg_blue, alpha)
             cr.fill()
         text_x = x + pad_x
         text_y = y + pad_y
-        if style == "clean":
+        outline = float(settings["OUTLINE_THICKNESS"])
+        if style == "clean" or outline > 0:
             plain = Pango.Layout.new(ctx)
             plain.set_font_description(Pango.FontDescription(f"DejaVu Sans {font_size}"))
             plain.set_markup(plain_markup, -1)
             cr.set_source_rgba(0, 0, 0, 0.9)
-            for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            shadow = 1
+            if style == "nvidia" and outline > 1.5:
+                shadow = 2
+            for dx, dy in ((shadow, shadow), (-shadow, shadow), (shadow, -shadow), (-shadow, -shadow)):
                 cr.move_to(text_x + dx, text_y + dy)
                 PangoCairo.show_layout(cr, plain)
-        cr.set_source_rgba(1, 1, 1, 1)
         cr.move_to(text_x, text_y)
         PangoCairo.show_layout(cr, layout)
         return False

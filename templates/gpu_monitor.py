@@ -83,8 +83,40 @@ def query_gpu(pci=""):
     data["clock_memory"] = to_float(parts[12])
     data["clock_max_graphics"] = to_float(parts[13])
     data["clock_max_memory"] = to_float(parts[14])
+    data.update(query_extra_temps(pci_arg))
     data["fan_rpm"] = query_fan_rpm()
     return data
+
+
+def query_extra_temps(pci_arg):
+    cmd = ["nvidia-smi"]
+    if pci_arg:
+        cmd += pci_arg
+    cmd += ["--query-gpu=temperature.memory,temperature.gpu.tlimit", "--format=csv,noheader,nounits"]
+    lines = _run(cmd, timeout=2.0)
+    if not lines and pci_arg:
+        lines = _run(["nvidia-smi", "--query-gpu=temperature.memory,temperature.gpu.tlimit", "--format=csv,noheader,nounits"], timeout=2.0)
+    result = {"temp_memory": None, "temp_limit": None}
+    if not lines:
+        return result
+    parts = [part.strip() for part in lines[0].split(",")]
+    if len(parts) >= 1:
+        result["temp_memory"] = to_float(parts[0])
+    if len(parts) >= 2:
+        result["temp_limit"] = to_float(parts[1])
+    return result
+
+
+def query_process_vram():
+    lines = _run(["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"], timeout=2.0)
+    mapping = {}
+    for line in lines:
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) >= 2 and parts[0].isdigit():
+            value = to_float(parts[1])
+            if value is not None:
+                mapping[parts[0]] = value
+    return mapping
 
 
 def _run(cmd, timeout=2.5):
@@ -132,9 +164,9 @@ def process_name(pid):
         return ""
     if not parts:
         return ""
-    name = os.path.basename(parts[0])
+    name = os.path.basename(parts[0]).split()[0] if parts[0].strip() else ""
     if name in ("python", "python3", "sh", "bash") and len(parts) > 1:
-        name = os.path.basename(parts[1])
+        name = os.path.basename(parts[1]).split()[0]
     return name[:48]
 
 
@@ -143,10 +175,12 @@ def sample_processes():
     if not lines:
         return []
     processes = parse_pmon("\n".join(lines))
+    vram_map = query_process_vram()
     for process in processes:
         name = process_name(process["pid"])
         if name:
             process["command"] = name
+        process["vram_mib"] = vram_map.get(process["pid"])
     return processes
 
 

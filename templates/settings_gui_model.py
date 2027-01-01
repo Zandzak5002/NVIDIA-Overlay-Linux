@@ -81,6 +81,11 @@ def default_settings():
         "SHOW_LABELS": "1",
         "SHOW_SEPARATORS": "1",
         "ACCENT": "76B900",
+        "BACKGROUND_COLOR": "000000",
+        "BACKGROUND_ALPHA": "auto",
+        "TEXT_COLOR": "FFFFFF",
+        "ROUND_CORNERS": "4",
+        "OUTLINE_THICKNESS": "1.0",
         "FONT_SIZE": "20",
         "OFFSET_X": "12",
         "OFFSET_Y": "12",
@@ -168,6 +173,24 @@ def normalize_settings(values):
     if not re.match(r"^[0-9A-Fa-f]{6}$", accent):
         accent = "76B900"
     settings["ACCENT"] = accent.upper()
+    for color_key, fallback in (("BACKGROUND_COLOR", "000000"), ("TEXT_COLOR", "FFFFFF")):
+        color = settings[color_key].lstrip("#")
+        if not re.match(r"^[0-9A-Fa-f]{6}$", color):
+            color = fallback
+        settings[color_key] = color.upper()
+    alpha = settings["BACKGROUND_ALPHA"].strip()
+    if alpha.lower() == "auto" or not re.match(r"^[0-9]+$", alpha) or int(alpha) > 100:
+        settings["BACKGROUND_ALPHA"] = "auto"
+    else:
+        settings["BACKGROUND_ALPHA"] = str(int(alpha))
+    if not re.match(r"^[0-9]+$", settings["ROUND_CORNERS"]) or int(settings["ROUND_CORNERS"]) > 20:
+        settings["ROUND_CORNERS"] = "4"
+    else:
+        settings["ROUND_CORNERS"] = str(int(settings["ROUND_CORNERS"]))
+    if not re.match(r"^[0-9]+(\.[0-9]+)?$", settings["OUTLINE_THICKNESS"]):
+        settings["OUTLINE_THICKNESS"] = "1.0"
+    if float(settings["OUTLINE_THICKNESS"]) > 5.0:
+        settings["OUTLINE_THICKNESS"] = "5.0"
     if not re.match(r"^[0-9]+$", settings["FONT_SIZE"]):
         settings["FONT_SIZE"] = "20"
     size = int(settings["FONT_SIZE"])
@@ -207,6 +230,11 @@ def render_settings(values):
         "SHOW_LABELS",
         "SHOW_SEPARATORS",
         "ACCENT",
+        "BACKGROUND_COLOR",
+        "BACKGROUND_ALPHA",
+        "TEXT_COLOR",
+        "ROUND_CORNERS",
+        "OUTLINE_THICKNESS",
         "FONT_SIZE",
         "OFFSET_X",
         "OFFSET_Y",

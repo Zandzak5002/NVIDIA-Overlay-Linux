@@ -49,6 +49,11 @@ settings_defaults() {
   GPU_PCI=""
   GPU_LABEL=""
   ACCENT="76B900"
+  BACKGROUND_COLOR="000000"
+  BACKGROUND_ALPHA="auto"
+  TEXT_COLOR="FFFFFF"
+  ROUND_CORNERS="4"
+  OUTLINE_THICKNESS="1.0"
   FONT_SIZE="20"
   OFFSET_X="12"
   OFFSET_Y="12"
@@ -61,6 +66,9 @@ settings_defaults() {
 
 load_settings() {
   settings_defaults
+  if [ -f /etc/nvidia-overlay/settings.conf ]; then
+    . /etc/nvidia-overlay/settings.conf
+  fi
   if [ -f "$SETTINGS_FILE" ]; then
     local had_version=0
     if grep -q '^SETTINGS_VERSION=' "$SETTINGS_FILE" 2>/dev/null; then
@@ -129,6 +137,34 @@ validate_settings() {
   fi
   ACCENT="$(printf '%s' "$ACCENT" | tr 'a-f' 'A-F')"
 
+  BACKGROUND_COLOR="${BACKGROUND_COLOR#\#}"
+  if ! [[ "$BACKGROUND_COLOR" =~ ^[0-9A-Fa-f]{6}$ ]]; then
+    BACKGROUND_COLOR="000000"
+  fi
+  BACKGROUND_COLOR="$(printf '%s' "$BACKGROUND_COLOR" | tr 'a-f' 'A-F')"
+
+  TEXT_COLOR="${TEXT_COLOR#\#}"
+  if ! [[ "$TEXT_COLOR" =~ ^[0-9A-Fa-f]{6}$ ]]; then
+    TEXT_COLOR="FFFFFF"
+  fi
+  TEXT_COLOR="$(printf '%s' "$TEXT_COLOR" | tr 'a-f' 'A-F')"
+
+  if [ "$BACKGROUND_ALPHA" != "auto" ] && [ "$BACKGROUND_ALPHA" != "AUTO" ]; then
+    if ! [[ "$BACKGROUND_ALPHA" =~ ^[0-9]+$ ]] || [ "$BACKGROUND_ALPHA" -gt 100 ]; then
+      BACKGROUND_ALPHA="auto"
+    fi
+  else
+    BACKGROUND_ALPHA="auto"
+  fi
+
+  if ! [[ "$ROUND_CORNERS" =~ ^[0-9]+$ ]] || [ "$ROUND_CORNERS" -gt 20 ]; then
+    ROUND_CORNERS="4"
+  fi
+
+  if ! [[ "$OUTLINE_THICKNESS" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    OUTLINE_THICKNESS="1.0"
+  fi
+
   if ! [[ "$FONT_SIZE" =~ ^[0-9]+$ ]] || [ "$FONT_SIZE" -lt 8 ] || [ "$FONT_SIZE" -gt 64 ]; then
     FONT_SIZE="20"
   fi
@@ -142,10 +178,11 @@ validate_settings() {
   [ -n "$METRICS" ] || METRICS="$METRICS_NVIDIA"
 }
 
-save_settings() {
-  mkdir -p "$SETTINGS_DIR"
+write_settings_file() {
+  local file="$1"
+  mkdir -p "$(dirname "$file")"
   SETTINGS_VERSION="2"
-  cat > "$SETTINGS_FILE" <<EOF
+  cat > "$file" <<EOF
 SETTINGS_VERSION="$SETTINGS_VERSION"
 LANGUAGE="$LANGUAGE"
 POSITION="$POSITION"
@@ -159,10 +196,19 @@ MONITOR="$MONITOR"
 SHOW_LABELS="$SHOW_LABELS"
 SHOW_SEPARATORS="$SHOW_SEPARATORS"
 ACCENT="$ACCENT"
+BACKGROUND_COLOR="$BACKGROUND_COLOR"
+BACKGROUND_ALPHA="$BACKGROUND_ALPHA"
+TEXT_COLOR="$TEXT_COLOR"
+ROUND_CORNERS="$ROUND_CORNERS"
+OUTLINE_THICKNESS="$OUTLINE_THICKNESS"
 FONT_SIZE="$FONT_SIZE"
 OFFSET_X="$OFFSET_X"
 OFFSET_Y="$OFFSET_Y"
 EOF
+}
+
+save_settings() {
+  write_settings_file "$SETTINGS_FILE"
   ok "Settings saved: $SETTINGS_FILE"
 }
 
@@ -255,28 +301,40 @@ build_mangohud_parts() {
   fi
   GPU_LINES="${GPU_LINES%$'\n'}"
 
+  local alpha_pct
   if [ "$STYLE" = "clean" ]; then
     EFFECTIVE_FONT_SIZE=$(( FONT_SIZE * 3 / 4 ))
     [ "$EFFECTIVE_FONT_SIZE" -ge 8 ] || EFFECTIVE_FONT_SIZE=8
-    BACKGROUND_ALPHA="0"
-    TEXT_OUTLINE_LINES=""
-    GPU_COLOR="FFFFFF"
-    VRAM_COLOR="FFFFFF"
-    ENGINE_COLOR="FFFFFF"
-    FRAMETIME_COLOR="FFFFFF"
-    CPU_COLOR="FFFFFF"
-    RAM_COLOR="FFFFFF"
-    SEPARATOR_COLOR="000000"
+    alpha_pct=0
   else
     EFFECTIVE_FONT_SIZE="$FONT_SIZE"
-    BACKGROUND_ALPHA="0.55"
-    TEXT_OUTLINE_LINES=$'text_outline\ntext_outline_color=000000\ntext_outline_thickness=1.0'
+    alpha_pct=55
+  fi
+  if [ "$BACKGROUND_ALPHA" != "auto" ]; then
+    alpha_pct="$BACKGROUND_ALPHA"
+  fi
+  MANGOHUD_BG_ALPHA="$(printf '%d.%02d' $((alpha_pct / 100)) $((alpha_pct % 100)))"
+
+  if [ "$STYLE" = "clean" ]; then
+    TEXT_OUTLINE_LINES=""
+    GPU_COLOR="$TEXT_COLOR"
+    VRAM_COLOR="$TEXT_COLOR"
+    ENGINE_COLOR="$TEXT_COLOR"
+    FRAMETIME_COLOR="$TEXT_COLOR"
+    CPU_COLOR="$TEXT_COLOR"
+    RAM_COLOR="$TEXT_COLOR"
+    SEPARATOR_COLOR="$TEXT_COLOR"
+  else
+    case "$OUTLINE_THICKNESS" in
+      0|0.0|0.00) TEXT_OUTLINE_LINES="" ;;
+      *) TEXT_OUTLINE_LINES="text_outline"$'\n'"text_outline_color=000000"$'\n'"text_outline_thickness=$OUTLINE_THICKNESS" ;;
+    esac
     GPU_COLOR="$ACCENT"
     VRAM_COLOR="$ACCENT"
     ENGINE_COLOR="$ACCENT"
     FRAMETIME_COLOR="$ACCENT"
-    CPU_COLOR="FFFFFF"
-    RAM_COLOR="FFFFFF"
+    CPU_COLOR="$TEXT_COLOR"
+    RAM_COLOR="$TEXT_COLOR"
     SEPARATOR_COLOR="$ACCENT"
   fi
 }
@@ -292,8 +350,9 @@ generate_mangohud_conf() {
     backup_file "$MANGOHUD_CONF"
   fi
   render_template "$TEMPLATES_DIR/MangoHud.conf.in" \
-    POSITION OFFSET_X OFFSET_Y EFFECTIVE_FONT_SIZE BACKGROUND_ALPHA TEXT_OUTLINE_LINES \
+    POSITION OFFSET_X OFFSET_Y EFFECTIVE_FONT_SIZE MANGOHUD_BG_ALPHA TEXT_OUTLINE_LINES \
     GPU_COLOR VRAM_COLOR ENGINE_COLOR FRAMETIME_COLOR CPU_COLOR RAM_COLOR SEPARATOR_COLOR \
+    ROUND_CORNERS BACKGROUND_COLOR TEXT_COLOR \
     GPU_LINES FRAMETIME FRAME_TIMING METRIC_LINES \
     > "$tmp"
   mv "$tmp" "$MANGOHUD_CONF"

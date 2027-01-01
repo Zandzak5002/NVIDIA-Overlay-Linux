@@ -55,6 +55,11 @@ DEFAULTS = {
     "METRICS": "fps fps_1pct gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram",
     "GPU_PCI": "",
     "ACCENT": "76B900",
+    "BACKGROUND_COLOR": "000000",
+    "BACKGROUND_ALPHA": "auto",
+    "TEXT_COLOR": "FFFFFF",
+    "ROUND_CORNERS": "4",
+    "OUTLINE_THICKNESS": "1.0",
     "FONT_SIZE": "20",
     "OFFSET_X": "12",
     "OFFSET_Y": "12",
@@ -307,6 +312,25 @@ class DesktopOverlay:
         self.accent = settings.get("ACCENT", "76B900").lstrip("#").upper()
         if not re.match(r"^[0-9A-F]{6}$", self.accent):
             self.accent = "76B900"
+        self.background_color = settings.get("BACKGROUND_COLOR", "000000").lstrip("#").upper()
+        if not re.match(r"^[0-9A-F]{6}$", self.background_color):
+            self.background_color = "000000"
+        self.text_color = settings.get("TEXT_COLOR", "FFFFFF").lstrip("#").upper()
+        if not re.match(r"^[0-9A-F]{6}$", self.text_color):
+            self.text_color = "FFFFFF"
+        raw_alpha = str(settings.get("BACKGROUND_ALPHA", "auto")).strip()
+        if raw_alpha.isdigit():
+            self.background_alpha = max(0, min(100, int(raw_alpha))) / 100.0
+        else:
+            self.background_alpha = 0.0 if self.style == "clean" else 0.55
+        try:
+            self.round_corners = max(0, min(20, int(settings.get("ROUND_CORNERS", "4"))))
+        except ValueError:
+            self.round_corners = 4
+        try:
+            self.outline_thickness = max(0.0, min(5.0, float(settings.get("OUTLINE_THICKNESS", "1.0"))))
+        except ValueError:
+            self.outline_thickness = 1.0
         try:
             self.font_size = max(8, min(64, int(settings.get("FONT_SIZE", "20"))))
         except ValueError:
@@ -419,17 +443,19 @@ class DesktopOverlay:
         return v
 
     def color_for(self, metric):
+        text_hex = "#" + self.text_color
         if self.style == "clean":
-            return "#FFFFFF"
+            return text_hex
         if metric.startswith("gpu") or metric in ("vram", "fps", "fps_1pct", "frametime"):
             return "#" + self.accent
-        return "#FFFFFF"
+        return text_hex
 
     def build_markup(self, values):
         main_items = []
         plain_items = []
         show_labels = self.settings.get("SHOW_LABELS", "1") != "0"
         show_separators = self.settings.get("SHOW_SEPARATORS", "1") != "0"
+        text_hex = "#" + self.text_color
         last_group = None
         for metric in self.metrics:
             label = dict(METRICS).get(metric)
@@ -444,7 +470,7 @@ class DesktopOverlay:
             if show_labels:
                 main_items.append(
                     f'<span font_desc="{font}" weight="normal" foreground="{color}">{label_esc}</span> '
-                    f'<span font_desc="{font}" weight="{weight}" foreground="#FFFFFF">{value_esc}</span>'
+                    f'<span font_desc="{font}" weight="{weight}" foreground="{text_hex}">{value_esc}</span>'
                 )
                 plain_items.append(
                     f'<span font_desc="{font}" weight="normal">{label_esc}</span> '
@@ -454,13 +480,13 @@ class DesktopOverlay:
                 group = metric_group(metric)
                 if show_separators and last_group is not None and group != last_group:
                     main_items.append(
-                        f'<span font_desc="{font}" weight="normal" foreground="#FFFFFF">|</span>'
+                        f'<span font_desc="{font}" weight="normal" foreground="{text_hex}">|</span>'
                     )
                     plain_items.append(
                         f'<span font_desc="{font}" weight="normal">|</span>'
                     )
                 main_items.append(
-                    f'<span font_desc="{font}" weight="{weight}" foreground="#FFFFFF">{value_esc}</span>'
+                    f'<span font_desc="{font}" weight="{weight}" foreground="{text_hex}">{value_esc}</span>'
                 )
                 plain_items.append(
                     f'<span font_desc="{font}" weight="{weight}">{value_esc}</span>'
@@ -473,7 +499,7 @@ class DesktopOverlay:
         layout = Pango.Layout.new(ctx)
         layout.set_markup(self.markup_main, -1)
         text_w, text_h = layout.get_pixel_size()
-        if self.style == "nvidia":
+        if self.style == "nvidia" or self.background_alpha > 0:
             self.pad_x, self.pad_y = 8, 4
         else:
             self.pad_x, self.pad_y = 2, 2
@@ -569,9 +595,13 @@ class DesktopOverlay:
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
 
-        if self.style == "nvidia":
-            rounded_rect(cr, 0.5, 0.5, self.width - 1, self.height - 1, 4)
-            cr.set_source_rgba(0, 0, 0, 0.55)
+        if self.background_alpha > 0:
+            radius = min(float(self.round_corners), (self.height - 1) / 2.0)
+            bg_red = int(self.background_color[0:2], 16) / 255.0
+            bg_green = int(self.background_color[2:4], 16) / 255.0
+            bg_blue = int(self.background_color[4:6], 16) / 255.0
+            rounded_rect(cr, 0.5, 0.5, self.width - 1, self.height - 1, radius)
+            cr.set_source_rgba(bg_red, bg_green, bg_blue, self.background_alpha)
             cr.fill()
 
         ctx = widget.get_pango_context()

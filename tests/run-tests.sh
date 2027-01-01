@@ -56,7 +56,10 @@ assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
 assert_file "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 assert_file "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
 assert_file "$TMPHOME/.local/bin/nvidia-overlay"
+assert_file "$TMPHOME/.local/bin/nvidia-overlay-run"
+assert_file "$TMPHOME/.local/share/nvidia-overlay/app/templates/steam_config.py"
 [ -x "$TMPHOME/.local/bin/nvidia-overlay" ] || fail "nvidia-overlay command is not executable"
+[ -x "$TMPHOME/.local/bin/nvidia-overlay-run" ] || fail "nvidia-overlay-run is not executable"
 
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "position=top-left"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_text=RTX 3050"
@@ -81,6 +84,39 @@ assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'METRICS="fps"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'LANGUAGE="nl"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'SHOW_SEPARATORS="0"'
 
+VERSION_OUT="$(run_installer --version)"
+case "$VERSION_OUT" in
+  "nvidia-overlay "*) ;;
+  *) fail "unexpected version output: $VERSION_OUT" ;;
+esac
+
+JSON_OUT="$(run_installer --status --json)"
+case "$JSON_OUT" in
+  *'"version"'*'"metrics"'*'"paths"'*) ;;
+  *) fail "status json incomplete" ;;
+esac
+
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --save-profile gaming --position top-left --preset minimal >/dev/null
+assert_file "$TMPHOME/.config/nvidia-overlay/profiles/gaming.conf"
+assert_contains "$TMPHOME/.config/nvidia-overlay/profiles/gaming.conf" 'PRESET="minimal"'
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --position top-right --preset nvidia >/dev/null
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --profile gaming >/dev/null
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'POSITION="top-left"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'PRESET="minimal"'
+run_installer --export "$TMPHOME/exported.conf" >/dev/null
+assert_file "$TMPHOME/exported.conf"
+assert_contains "$TMPHOME/exported.conf" 'POSITION="top-left"'
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --position bottom-right --preset full >/dev/null
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --import "$TMPHOME/exported.conf" >/dev/null
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'POSITION="top-left"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'PRESET="minimal"'
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --reset >/dev/null
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'POSITION="top-left"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'PRESET="nvidia"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'BACKGROUND_ALPHA="auto"'
+run_installer --delete-profile gaming >/dev/null
+assert_not_exists "$TMPHOME/.config/nvidia-overlay/profiles/gaming.conf"
+
 DOCTOR_OUT="$(run_installer --doctor 2>&1 || true)"
 case "$DOCTOR_OUT" in
   *"Doctor:"*|*"Diagnose:"*) ;;
@@ -103,6 +139,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 import gpu_monitor
 import settings_gui_model as model
+import steam_config
 
 assert model.normalize_metrics("gpu_temp") == ["gpu_usage", "gpu_temp"]
 assert model.normalize_metrics("fps_1pct") == ["fps", "fps_1pct"]
@@ -115,6 +152,39 @@ parsed = gpu_monitor.parse_pmon(pmon)
 assert [item["pid"] for item in parsed] == ["123", "456"]
 assert parsed[0]["sm"] == 20.0 and parsed[0]["type"] == "C+G"
 assert parsed[1]["sm"] is None
+vdf = """"UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"730"
+					{
+						"LaunchOptions"		"-novid"
+					}
+					"570"
+					{
+						"cloud"
+						{
+							"enabled"		"1"
+						}
+					}
+				}
+			}
+		}
+	}
+}
+"""
+updated, changed = steam_config.update_vdf_text(vdf, {"730": steam_config.AUTO, "570": steam_config.AUTO})
+assert changed == {"730": "-novid", "570": None}, changed
+assert "mangohud %command% -novid" in updated
+assert updated.count("mangohud %command%") == 2
+restored, _ = steam_config.update_vdf_text(updated, {"730": "-novid", "570": None})
+assert restored == vdf
 settings = model.default_settings()
 settings.update(
     {
@@ -128,6 +198,11 @@ settings.update(
         "SHOW_LABELS": "0",
         "SHOW_SEPARATORS": "0",
         "ACCENT": "76b900",
+        "BACKGROUND_COLOR": "101820",
+        "BACKGROUND_ALPHA": "42",
+        "TEXT_COLOR": "ffeedd",
+        "ROUND_CORNERS": "12",
+        "OUTLINE_THICKNESS": "2.5",
         "FONT_SIZE": "22",
         "OFFSET_X": "20",
         "OFFSET_Y": "10",
@@ -135,6 +210,11 @@ settings.update(
 )
 saved = model.save_settings(sys.argv[2], settings)
 assert saved["ACCENT"] == "76B900"
+assert saved["BACKGROUND_COLOR"] == "101820"
+assert saved["BACKGROUND_ALPHA"] == "42"
+assert saved["TEXT_COLOR"] == "FFEEDD"
+assert saved["ROUND_CORNERS"] == "12"
+assert saved["OUTLINE_THICKNESS"] == "2.5"
 loaded = model.parse_settings(sys.argv[2])
 assert loaded["LANGUAGE"] == "nl"
 assert loaded["POSITION"] == "bottom-center"
@@ -156,5 +236,6 @@ assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.des
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
 assert_not_exists "$TMPHOME/.local/bin/nvidia-overlay"
+assert_not_exists "$TMPHOME/.local/bin/nvidia-overlay-run"
 
 printf 'All tests passed.\n'
