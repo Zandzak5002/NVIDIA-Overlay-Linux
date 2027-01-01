@@ -1,9 +1,4 @@
-# shellcheck shell=bash
-# NVIDIA GPU detection. Works for any NVIDIA card (RTX 3050, RTX 4060, ...)
-# and does not need per-model configuration.
 
-# Normalize a PCI address to the format MangoHud expects:
-#   00000000:01:00.0  ->  0000:01:00.0
 normalize_pci_addr() {
   local b="$1"
   b="${b#0x}"
@@ -15,7 +10,6 @@ normalize_pci_addr() {
   printf '%s' "$b"
 }
 
-# Turn a full NVIDIA name into a short label for the HUD.
 short_gpu_label() {
   local name="$1"
   name="${name#NVIDIA }"
@@ -27,7 +21,6 @@ short_gpu_label() {
   printf '%s' "$name"
 }
 
-# Set GPU_PCI, GPU_LABEL and GPU_FULL from the detected hardware.
 detect_gpu() {
   GPU_PCI=""
   GPU_LABEL=""
@@ -35,7 +28,6 @@ detect_gpu() {
 
   if have nvidia-smi; then
     local line full bus label
-    # First NVIDIA GPU (also fine on systems with multiple cards)
     line="$(nvidia-smi --query-gpu=name,pci.bus_id --format=csv,noheader 2>/dev/null | head -n1 || true)"
     if [ -n "$line" ]; then
       full="$(printf '%s' "$line" | cut -d',' -f1 | sed 's/^ *//; s/ *$//')"
@@ -47,7 +39,6 @@ detect_gpu() {
     fi
   fi
 
-  # Fallback without nvidia-smi: find the NVIDIA GPU through sysfs
   if [ -z "$GPU_PCI" ]; then
     local dev vendor class
     for dev in /sys/bus/pci/devices/*; do

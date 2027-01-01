@@ -1,10 +1,6 @@
-# shellcheck shell=bash
-# Shortcut Alt+R: KDE (KGlobalAccel) or GNOME (gsettings), with instructions
-# for other desktops. The shortcut calls toggle.sh, which toggles the overlay
-# through the MangoHud control socket (also works in native Wayland apps).
 
 KDE_DESKTOP_NAME="nvidia-overlay-toggle.desktop"
-KDE_KEY_CODE=134217810   # Qt key code for Alt+R (0x08000052)
+KDE_KEY_CODE=134217810
 KDE_ACTION_ID="['$KDE_DESKTOP_NAME', '_launch', 'NVIDIA-overlay', 'Toggle overlay']"
 
 detect_desktop() {
@@ -29,7 +25,6 @@ install_shortcut() {
   esac
 }
 
-# --- KDE Plasma (KGlobalAccel) ---
 
 install_shortcut_kde() {
   local dir="$HOME/.local/share/kglobalaccel"
@@ -64,7 +59,6 @@ uninstall_shortcut_kde() {
   if have kbuildsycoca6; then
     kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
   fi
-  # Remove the section from kglobalshortcutsrc (best effort)
   local rc="$HOME/.config/kglobalshortcutsrc"
   if [ -f "$rc" ] && grep -qF "[services][$KDE_DESKTOP_NAME]" "$rc"; then
     local tmp="$rc.tmp.$$"
@@ -76,7 +70,6 @@ uninstall_shortcut_kde() {
   fi
 }
 
-# --- GNOME (gsettings custom keybindings) ---
 
 GNOME_MEDIA_SCHEMA="org.gnome.settings-daemon.plugins.media-keys"
 GNOME_CK_SCHEMA="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding"

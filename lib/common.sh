@@ -1,5 +1,3 @@
-# shellcheck shell=bash
-# Shared helpers for the nvidia-overlay installer.
 
 if [ -t 1 ]; then
   C_RESET=$'\033[0m'
@@ -35,14 +33,12 @@ header() {
   printf '\n%s%s%s\n' "$C_BOLD" "$*" "$C_RESET"
 }
 
-# Ask yes/no; $1 = question, $2 = default (y or n)
 ask_yes_no() {
   local question="$1" default="${2:-y}" answer hint
   if [ "$default" = "y" ]; then hint="[Y/n]"; else hint="[y/N]"; fi
   while true; do
     printf '  %s %s: ' "$question" "$hint"
     if ! IFS= read -r answer; then
-      # No input (EOF): use the default
       answer="$default"
       printf '\n'
     fi
@@ -55,8 +51,6 @@ ask_yes_no() {
   done
 }
 
-# Ask for a choice from a numbered list; $1 = default number.
-# The prompt goes to stderr so the answer can be captured via $(...).
 ask_choice() {
   local default="$1" answer
   printf '  Choice [%s]: ' "$default" >&2
@@ -68,9 +62,6 @@ ask_choice() {
   printf '%s' "$answer"
 }
 
-# Replace @KEY@ placeholders in a template file and write to stdout.
-# Values are taken from variables with the same name (like PATTERN).
-# Usage: render_template file PATTERN1 PATTERN2 ... > output
 render_template() {
   local src="$1"; shift
   local line var

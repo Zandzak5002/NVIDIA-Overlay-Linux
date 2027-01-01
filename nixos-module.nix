@@ -1,18 +1,3 @@
-# NixOS module for nvidia-overlay.
-#
-# Usage in /etc/nixos/configuration.nix:
-#
-#   imports = [ /path/to/nvidia-overlay/nixos-module.nix ];
-#   services.nvidia-overlay.enable = true;
-#
-# Or via the flake:
-#   imports = [ inputs.nvidia-overlay.nixosModules.default ];
-#   services.nvidia-overlay.enable = true;
-#
-# This installs system-wide: mangohud, socat, yad, vulkan-tools and the
-# GTK overlay runtime (nvidia-overlay-python), and sets MANGOHUD=1 in the
-# session. Afterwards just run `./install.sh` as a normal user (it will skip
-# the nix-profile part automatically).
 
 { config, lib, pkgs, ... }:
 
@@ -65,7 +50,6 @@ in
       overlay-python
     ];
 
-    # Automatically enable the overlay for all Vulkan apps
     environment.sessionVariables.MANGOHUD = "1";
   };
 }

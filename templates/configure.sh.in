@@ -1,5 +1,4 @@
 #!/run/current-system/sw/bin/bash
-# Managed by nvidia-overlay: text configurator for position and statistics.
 INSTALLER="@INSTALLED_INSTALLER@"
 "$INSTALLER" --reconfigure "$@"
 rc=$?

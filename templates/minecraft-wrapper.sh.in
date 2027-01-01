@@ -1,11 +1,4 @@
 #!/bin/sh
-# Managed by nvidia-overlay.
-# Wrapper for Minecraft launched from Modrinth App.
-#
-# Modrinth App launches the game with its own minimal environment (without the
-# real HOME of the user), so MangoHud cannot find ~/.config/MangoHud/MangoHud.conf.
-# Therefore we pass the config explicitly and add the NVIDIA library directory
-# to LD_LIBRARY_PATH (needed for NVML: temperature, clocks, power and fan speed).
 
 export MANGOHUD_CONFIGFILE="@MANGOHUD_CONF@"
 export LD_LIBRARY_PATH="/run/opengl-driver/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

@@ -41,9 +41,6 @@
         exec ${py}/bin/python3 "$@"
       '';
 
-      # The complete installer as a package:
-      # `nix shell <repo>#nvidia-overlay` puts the `nvidia-overlay` command
-      # in your shell (without cloning).
       projectSrc = lib.cleanSource ./.;
       nvidia-overlay = pkgs.runCommand "nvidia-overlay" {
         nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -73,7 +70,6 @@
         default = overlayApp;
       };
 
-      # NixOS module: services.nvidia-overlay.enable = true;
       nixosModules.default = import ./nixos-module.nix;
       nixosModules.nvidia-overlay = self.nixosModules.default;
     };

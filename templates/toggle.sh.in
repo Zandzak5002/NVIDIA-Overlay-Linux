@@ -1,7 +1,4 @@
 #!/bin/sh
-# Managed by nvidia-overlay.
-# Toggle the MangoHud overlay on/off for every running app with a control
-# socket (configured via "control=mangohud-%p" in MangoHud.conf).
 
 PATH="/run/current-system/sw/bin:$PATH"
 
@@ -15,7 +12,6 @@ for sock in $(grep -aoE '@mangohud-[0-9]+' /proc/net/unix 2>/dev/null | tr -d '@
   printf ':hud;' | "$TIMEOUT" 1 "$SOCAT" - "ABSTRACT-CONNECT:$sock" >/dev/null 2>&1 || true
 done
 
-# Also toggle the optional always-on-top desktop overlay (SIGUSR1)
 PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/nvidia-overlay-desktop.pid"
 if [ -f "$PIDFILE" ]; then
   pid="$(cat "$PIDFILE" 2>/dev/null || true)"

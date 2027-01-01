@@ -1,14 +1,10 @@
 #!/run/current-system/sw/bin/bash
-# Managed by nvidia-overlay: graphical settings (YAD / GTK).
-# Start from the application menu ("NVIDIA-overlay settings").
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$SCRIPT_DIR/app"
 
-# shellcheck source=app/lib/common.sh
 . "$APP_DIR/lib/common.sh"
-# shellcheck source=app/lib/config.sh
 . "$APP_DIR/lib/config.sh"
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -27,7 +23,6 @@ fi
 
 load_settings
 
-# Current form values (separate from saved settings so Cancel changes nothing).
 form_position="$POSITION"
 form_metrics="$METRICS"
 form_label="$GPU_LABEL"
@@ -110,7 +105,6 @@ while true; do
   rc=$?
 
   if [ "$rc" -eq 3 ]; then
-    # Defaults (clean, top-left, NVIDIA App preset)
     form_position="top-left"
     form_metrics="$METRICS_NVIDIA"
     form_accent="76B900"
@@ -124,11 +118,9 @@ while true; do
     continue
   fi
   if [ "$rc" -ne 0 ]; then
-    exit 0   # Cancel or window closed
+    exit 0
   fi
 
-  # 24 fields: position text, style text, desktop checkbox, labels checkbox,
-  # 15 statistic checkboxes, GPU name, accent, font size, offset-x, offset-y
   IFS='|' read -r pos_text style_text c_desktop c_labels \
     c_fps c_fps1 c_frametime c_graph c_gpu c_gtemp c_gclock c_mclock c_gpower c_gfan \
     c_vram c_cpu c_ctemp c_cclock c_ram \
@@ -168,7 +160,6 @@ while true; do
   new_offset_x="${new_offset_x// /}"
   new_offset_y="${new_offset_y// /}"
 
-  # Remember the submitted values in case validation fails
   form_position="$new_position"
   form_metrics="$new_metrics"
   form_label="$new_label"
@@ -225,8 +216,6 @@ $(tail -n 10 "$LOG" 2>/dev/null)"
     continue
   fi
 
-  # Keep the window open: reopen the form with the values that were just saved
-  # (the title shows that saving succeeded).
   saved_note=1
   continue
 done

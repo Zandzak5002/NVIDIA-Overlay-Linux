@@ -1,6 +1,3 @@
-# shellcheck shell=bash
-# Modrinth App integration: configures the wrapper hook so Minecraft starts
-# through minecraft-wrapper.sh (with the right MangoHud config).
 
 install_minecraft() {
   local db="$HOME/.local/share/ModrinthApp/app.db"
@@ -28,7 +25,6 @@ install_minecraft() {
     return 0
   fi
 
-  # Already configured? Do nothing (also avoids creating large backups every time).
   local current=""
   current="$("$sqlite_bin" -readonly "$db" "SELECT COALESCE(hook_wrapper,'') FROM settings WHERE id=0;" 2>/dev/null || true)"
   if [ "$current" = "$MC_WRAPPER" ]; then
@@ -36,9 +32,6 @@ install_minecraft() {
     return 0
   fi
 
-  # Do NOT create a backup of the database: app.db contains account
-  # credentials/tokens, and a copy in /tmp or the home directory would leave
-  # those readable by other users. Update the hook in place instead.
   if "$sqlite_bin" -cmd ".timeout 5000" "$db" \
       "UPDATE settings SET hook_wrapper='$MC_WRAPPER' WHERE id=0;" >/dev/null 2>&1; then
     local hook

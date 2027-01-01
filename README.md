@@ -62,10 +62,12 @@ If flakes are not enabled yet, add
 ## Install from a checkout or archive
 
 ```bash
-tar xzf nvidia-overlay.tar.gz    # or: git clone <repo-url>
+tar xzf nvidia-overlay.tar.gz
 cd nvidia-overlay
 ./install.sh
 ```
+
+Or clone the git repository and run `./install.sh` from the checkout.
 
 Run it as a **normal user** (not with sudo). The installer asks:
 
@@ -99,10 +101,10 @@ apps.
 ## System-wide via `configuration.nix` (optional)
 
 Instead of installing packages in your nix profile, you can use the NixOS
-module declaratively. Copy `nixos-module.nix` into `/etc/nixos/` and import it:
+module declaratively. Copy `nixos-module.nix` into `/etc/nixos/` and add this
+to `/etc/nixos/configuration.nix`:
 
 ```nix
-# /etc/nixos/configuration.nix
 {
   imports = [
     ./hardware-configuration.nix
@@ -123,7 +125,7 @@ With flakes you can use it as a flake input instead:
 ```nix
 {
   inputs.nvidia-overlay.url = "github:Zandzak5002/NVIDIA-Overlay-Linux";
-  # in the NixOS module:
+
   imports = [ inputs.nvidia-overlay.nixosModules.default ];
   services.nvidia-overlay.enable = true;
 }
@@ -185,47 +187,46 @@ the clean style. The GUI uses `yad` (GTK) and looks the same on KDE and GNOME.
 From a terminal:
 
 ```bash
-~/.local/share/nvidia-overlay/settings-gui.sh    # graphical settings
-~/.local/share/nvidia-overlay/configure.sh       # text wizard
+~/.local/share/nvidia-overlay/settings-gui.sh
+~/.local/share/nvidia-overlay/configure.sh
 ```
+
+The first opens the graphical settings, the second the text wizard.
 
 All settings are also stored in `~/.config/nvidia-overlay/settings.conf`:
 
 ```bash
-# Where the HUD is placed:
-# top-left | top-right | bottom-left | bottom-right | top-center | bottom-center
 POSITION="top-left"
-
-# Which statistics (comma or space separated):
-#   fps fps_1pct frametime frametime_graph gpu_usage gpu_temp gpu_clock gpu_mem_clock
-#   gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram
+PRESET="nvidia"
 METRICS="fps fps_1pct gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
-
-# Auto-detected GPU (can be overridden manually)
 GPU_PCI="0000:01:00.0"
 GPU_LABEL="RTX 4060"
-
-# Style: clean (small, transparent, white) or nvidia (colored on dark bar)
 STYLE="clean"
-
-# Always-on-top overlay across the whole desktop / all apps: 1 = on, 0 = off
-# Default 0 (off): adds compositing/scan-out cost; MangoHud in games is the
-# lightweight default.
 DESKTOP_OVERLAY="0"
-
-# Monitor for the desktop overlay: primary or a screen number (0, 1, ...)
 MONITOR="primary"
-
-# Show labels (FPS, GPU, CPU, ...) in the desktop overlay:
-# 1 = on, 0 = values only (with | between groups)
 SHOW_LABELS="1"
-
-# Appearance
-ACCENT="76B900"   # NVIDIA green (only used with STYLE="nvidia")
+ACCENT="76B900"
 FONT_SIZE="20"
 OFFSET_X="12"
 OFFSET_Y="12"
 ```
+
+- `POSITION`: `top-left`, `top-right`, `bottom-left`, `bottom-right`,
+  `top-center` or `bottom-center`.
+- `METRICS`: any combination of `fps`, `fps_1pct`, `frametime`,
+  `frametime_graph`, `gpu_usage`, `gpu_temp`, `gpu_clock`, `gpu_mem_clock`,
+  `gpu_power`, `gpu_fan`, `vram`, `cpu_usage`, `cpu_temp`, `cpu_clock`, `ram`.
+- `GPU_PCI` / `GPU_LABEL`: auto-detected; override manually if needed.
+- `STYLE`: `clean` (small, transparent, white) or `nvidia` (colored on a dark
+  bar).
+- `DESKTOP_OVERLAY`: `1` for the optional always-on-top overlay across the
+  whole desktop; `0` (default) keeps only the in-game overlay.
+- `MONITOR`: `primary` or a screen number (`0`, `1`, ...).
+- `SHOW_LABELS`: `1` shows labels; `0` shows values only, separated by `|`
+  between the FPS / GPU / VRAM / CPU / RAM groups.
+- `ACCENT`: NVIDIA green, only used with `STYLE="nvidia"`.
+- `FONT_SIZE`, `OFFSET_X`, `OFFSET_Y`: font size and distance from the chosen
+  edge in pixels.
 
 Apply changes without questions:
 
@@ -269,9 +270,12 @@ CLI examples:
 ## Status and uninstall
 
 ```bash
-./install.sh --status      # GPU, settings, overlay sockets, shortcut
-./install.sh --uninstall   # remove the overlay integration (asks for confirmation)
+./install.sh --status
+./install.sh --uninstall
 ```
+
+`--status` shows GPU, settings, overlay sockets and shortcut; `--uninstall`
+removes the overlay integration after asking for confirmation.
 
 Uninstalling keeps the packages in your nix profile; the installer prints how
 to remove those as well if desired.
@@ -291,29 +295,29 @@ as shown in "Quick start without cloning".
 
 ```
 nvidia-overlay/
-├── install.sh                  # installer / wizard / --apply / --status / --uninstall
-├── nixos-module.nix            # optional NixOS module for configuration.nix
-├── flake.nix, flake.lock       # installer package, GTK runtime, nixosModules
+├── install.sh
+├── nixos-module.nix
+├── flake.nix, flake.lock
 ├── lib/
-│   ├── common.sh               # colors, prompts, template rendering
-│   ├── gpu.sh                  # NVIDIA GPU detection (model, PCI address, label)
-│   ├── config.sh               # settings, presets, metrics, MangoHud.conf
-│   ├── packages.sh             # nix profile packages (mangohud, socat, yad, ...)
-│   ├── env.sh                  # MANGOHUD=1 in environment.d / ~/.profile
-│   ├── shortcut.sh             # Alt+R for KDE (KGlobalAccel) and GNOME (gsettings)
-│   ├── desktop.sh              # start/stop the optional always-on-top desktop overlay
-│   └── minecraft.sh            # Modrinth App wrapper hook
+│   ├── common.sh
+│   ├── gpu.sh
+│   ├── config.sh
+│   ├── packages.sh
+│   ├── env.sh
+│   ├── shortcut.sh
+│   ├── desktop.sh
+│   └── minecraft.sh
 ├── templates/
-│   ├── MangoHud.conf.in        # HUD template (position, style, colors, statistics)
-│   ├── toggle.sh.in            # toggles overlay via control socket + SIGUSR1
-│   ├── desktop-overlay.py      # optional always-on-top desktop overlay (GTK)
-│   ├── start-desktop-overlay.sh.in # launcher for the desktop overlay
-│   ├── autostart.desktop.in    # autostart entry for login
-│   ├── minecraft-wrapper.sh.in # wrapper for Minecraft launched from Modrinth App
-│   ├── configure.sh.in         # text configurator (wizard)
-│   ├── settings-gui.sh         # graphical configurator (YAD/GTK)
-│   ├── settings.desktop.in     # menu entry "NVIDIA-overlay settings"
-│   └── kglobalaccel.desktop.in # KDE shortcut desktop file
+│   ├── MangoHud.conf.in
+│   ├── toggle.sh.in
+│   ├── desktop-overlay.py
+│   ├── start-desktop-overlay.sh.in
+│   ├── autostart.desktop.in
+│   ├── minecraft-wrapper.sh.in
+│   ├── configure.sh.in
+│   ├── settings-gui.sh
+│   ├── settings.desktop.in
+│   └── kglobalaccel.desktop.in
 └── README.md
 ```
 

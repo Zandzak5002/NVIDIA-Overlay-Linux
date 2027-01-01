@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-# Managed by nvidia-overlay: always-on-top overlay across the whole desktop.
-# Runs through `nvidia-overlay-python` (Python + PyGObject + GTK3, XWayland).
 
 import os
 
-# Force X11 (XWayland): only there can we position freely,
-# set always-on-top and make the window click-through.
 os.environ.setdefault("GDK_BACKEND", "x11")
 os.environ.setdefault("DISPLAY", ":0")
 
@@ -31,12 +27,11 @@ PIDFILE = os.path.join(RUNTIME_DIR, "nvidia-overlay-desktop.pid")
 
 POSITIONS = ["top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center"]
 
-# Order and labels as shown in the overlay.
 METRICS = [
     ("fps", "FPS"),
     ("fps_1pct", "1%"),
     ("frametime", "Frametime"),
-    ("frametime_graph", None),  # graph: not shown in the desktop overlay
+    ("frametime_graph", None),
     ("gpu_usage", "GPU"),
     ("gpu_temp", "GPU Temp"),
     ("gpu_clock", "GPU Clock"),
@@ -89,7 +84,6 @@ def load_settings():
 def metric_list(value):
     tokens = value.replace(",", " ").split()
     wanted = set(tokens)
-    # Same dependencies as in lib/config.sh
     if "gpu_mem_clock" in wanted:
         wanted.add("vram")
     if wanted & {"gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_fan", "vram"}:
@@ -107,7 +101,6 @@ def to_float(value):
 
 
 def metric_group(metric):
-    """Group for the '|' separator when labels are hidden."""
     if metric in ("fps", "fps_1pct", "frametime"):
         return "fps"
     if metric in ("gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_fan"):
@@ -237,7 +230,6 @@ class GpuSampler:
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=2)
             if res.returncode != 0 or not res.stdout.strip():
                 if self.pci:
-                    # fallback without -i
                     res = subprocess.run(cmd=cmd[:1] + cmd[3:], capture_output=True, text=True, timeout=2)
                 if res.returncode != 0 or not res.stdout.strip():
                     return {}
@@ -260,7 +252,6 @@ class GpuSampler:
 
 
 def mangohud_socket_active():
-    """True when an app with the MangoHud overlay is running (MangoHud takes over)."""
     try:
         with open("/proc/net/unix", "r") as f:
             return re.search(r"@mangohud-\d+", f.read()) is not None
@@ -354,7 +345,6 @@ class DesktopOverlay:
         self.refresh()
         GLib.timeout_add(1000, self.tick)
 
-    # --- signalen ---
     def on_toggle_signal(self):
         self.user_hidden = not self.user_hidden
         self.refresh_visibility()
@@ -370,7 +360,6 @@ class DesktopOverlay:
         Gtk.main_quit()
         return False
 
-    # --- data ---
     def collect_values(self):
         g = self.gpu.sample()
         v = {
@@ -491,7 +480,7 @@ class DesktopOverlay:
             x, y = mx + mw - w - ox, my + mh - h - oy
         elif self.position == "top-center":
             x, y = mx + (mw - w) // 2, my + oy
-        else:  # bottom-center
+        else:
             x, y = mx + (mw - w) // 2, my + mh - h - oy
         self.win.move(int(x), int(y))
         self.apply_input_shape()
@@ -535,7 +524,6 @@ class DesktopOverlay:
         self.refresh()
         return True
 
-    # --- tekenen ---
     def on_draw(self, widget, cr):
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)
@@ -605,6 +593,6 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         log(f"error: {exc}")
         sys.exit(1)

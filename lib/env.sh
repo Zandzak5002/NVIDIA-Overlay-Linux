@@ -1,5 +1,3 @@
-# shellcheck shell=bash
-# Enable the overlay for all Vulkan apps in the user's session (MANGOHUD=1).
 
 ENV_D_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/50-nvidia-overlay.conf"
 PROFILE_BLOCK_START="# >>> nvidia-overlay >>>"
@@ -8,13 +6,10 @@ PROFILE_BLOCK_END="# <<< nvidia-overlay <<<"
 install_env() {
   mkdir -p "$(dirname "$ENV_D_FILE")"
   cat > "$ENV_D_FILE" <<'EOF'
-# Managed by nvidia-overlay (install.sh). Enables the MangoHud overlay
-# for all Vulkan apps. Remove with: ./install.sh --uninstall
 MANGOHUD=1
 EOF
   ok "Environment variable MANGOHUD=1 written: $ENV_D_FILE"
 
-  # Extra safety net for login shells (and desktops that read ~/.profile)
   touch "$HOME/.profile"
   if ! grep -qF "$PROFILE_BLOCK_START" "$HOME/.profile" 2>/dev/null; then
     {
@@ -24,7 +19,6 @@ EOF
     } >> "$HOME/.profile"
   fi
 
-  # Apply immediately in the current session (for newly started apps)
   if have systemctl && systemctl --user set-environment MANGOHUD=1 >/dev/null 2>&1; then
     ok "MANGOHUD=1 set for the current session (new apps)."
   else

@@ -1,5 +1,3 @@
-# shellcheck shell=bash
-# Start/stop the always-on-top desktop overlay (across all apps / whole desktop).
 
 DESKTOP_PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/nvidia-overlay-desktop.pid"
 

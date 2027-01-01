@@ -1,7 +1,3 @@
-# shellcheck shell=bash
-# Make sure mangohud, socat and (for testing) vulkan-tools are available.
-# On NixOS, missing packages are installed in the user's nix profile
-# (no sudo / no changes to configuration.nix needed).
 
 nix_profile_add() {
   local features="nix-command flakes"
@@ -15,7 +11,6 @@ nix_profile_add() {
 ensure_packages() {
   local missing=()
 
-  # ~/.nix-profile/bin may be missing from PATH in a non-login shell
   case ":$PATH:" in
     *":$HOME/.nix-profile/bin:"*) ;;
     *) PATH="$HOME/.nix-profile/bin:$PATH"; export PATH ;;
@@ -48,8 +43,6 @@ ensure_packages() {
   [ -n "$MANGOHUD_BIN" ] || die "mangohud is still not found in PATH."
   [ -n "$SOCAT_BIN" ]   || die "socat is still not found in PATH."
 
-  # Python + PyGObject + GTK3 runtime, only for the optional desktop overlay.
-  # It is disabled by default, so we skip the (heavier) runtime unless enabled.
   if [ "${DESKTOP_OVERLAY:-0}" = "1" ]; then
     if ! have nvidia-overlay-python; then
       if [ "${SKIP_PACKAGES:-0}" = "1" ]; then
