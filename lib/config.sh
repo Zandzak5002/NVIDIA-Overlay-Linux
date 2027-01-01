@@ -1,16 +1,18 @@
 
 POSITIONS="top-left top-right bottom-left bottom-right top-center bottom-center"
-ALL_METRICS="fps fps_1pct frametime frametime_graph gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
+ALL_METRICS="fps fps_1pct fps_avg fps_01 frametime frametime_graph gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_power_limit gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
 
 METRICS_NVIDIA="fps fps_1pct gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
 METRICS_MINIMAL="fps gpu_usage gpu_temp cpu_usage"
-METRICS_FULL="fps fps_1pct frametime frametime_graph gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
+METRICS_FULL="fps fps_1pct fps_avg fps_01 frametime frametime_graph gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_power_limit gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
 METRICS_FPS="fps"
 
 metric_label() {
   case "$1" in
     fps)              printf 'FPS (current frames per second)' ;;
     fps_1pct)         printf '1%% low FPS (99%% FPS, like NVIDIA App)' ;;
+    fps_avg)          printf 'Average FPS' ;;
+    fps_01)           printf '0.1%% low FPS (99.9%% FPS)' ;;
     frametime)        printf 'Frametime in ms' ;;
     frametime_graph)  printf 'Frametime graph' ;;
     gpu_usage)        printf 'GPU usage (%%)' ;;
@@ -18,6 +20,7 @@ metric_label() {
     gpu_clock)        printf 'GPU clock speed (MHz)' ;;
     gpu_mem_clock)    printf 'VRAM clock speed (MHz)' ;;
     gpu_power)        printf 'GPU power (W)' ;;
+    gpu_power_limit)  printf 'GPU power limit (W)' ;;
     gpu_fan)          printf 'GPU fan speed (%% FAN)' ;;
     vram)             printf 'VRAM usage' ;;
     cpu_usage)        printf 'CPU usage (%%)' ;;
@@ -246,11 +249,11 @@ normalize_metrics() {
     *" gpu_mem_clock "*) input="$input vram " ;;
   esac
   case "$input" in
-    *" gpu_usage "*|*" gpu_temp "*|*" gpu_clock "*|*" gpu_mem_clock "*|*" gpu_power "*|*" gpu_fan "*|*" vram "*)
+    *" gpu_usage "*|*" gpu_temp "*|*" gpu_clock "*|*" gpu_mem_clock "*|*" gpu_power "*|*" gpu_power_limit "*|*" gpu_fan "*|*" vram "*)
       input="$input gpu_usage " ;;
   esac
   case "$input" in
-    *" fps_1pct "*) input="$input fps " ;;
+    *" fps_1pct "*|*" fps_avg "*|*" fps_01 "*) input="$input fps " ;;
   esac
   case "$input" in
     *" frametime "*) input="$input fps " ;;
@@ -278,12 +281,19 @@ build_mangohud_parts() {
     *" fps "*)
       lines+=$'fps\nfps_text=FPS\nhide_fps_superscript\n' ;;
   esac
-  case "$metrics" in *" fps_1pct "*)        lines+=$'fps_metrics=0.01\n' ;; esac
+  local fps_metrics=""
+  case "$metrics" in *" fps_avg "*) fps_metrics="avg" ;; esac
+  case "$metrics" in *" fps_1pct "*) fps_metrics="${fps_metrics:+$fps_metrics,}0.01" ;; esac
+  case "$metrics" in *" fps_01 "*) fps_metrics="${fps_metrics:+$fps_metrics,}0.001" ;; esac
+  if [ -n "$fps_metrics" ]; then
+    lines+="fps_metrics=$fps_metrics"$'\n'
+  fi
   case "$metrics" in *" gpu_usage "*)       lines+=$'gpu_stats\n' ;; esac
   case "$metrics" in *" gpu_temp "*)        lines+=$'gpu_temp\n' ;; esac
   case "$metrics" in *" gpu_clock "*)       lines+=$'gpu_core_clock\n' ;; esac
   case "$metrics" in *" gpu_mem_clock "*)   lines+=$'gpu_mem_clock\n' ;; esac
   case "$metrics" in *" gpu_power "*)       lines+=$'gpu_power\n' ;; esac
+  case "$metrics" in *" gpu_power_limit "*) lines+=$'gpu_power_limit\n' ;; esac
   case "$metrics" in *" gpu_fan "*)         lines+=$'gpu_fan\n' ;; esac
   case "$metrics" in *" vram "*)            lines+=$'vram\n' ;; esac
   case "$metrics" in *" cpu_usage "*)       lines+=$'cpu_stats\n' ;; esac

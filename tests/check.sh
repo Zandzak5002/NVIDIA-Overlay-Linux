@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-for f in install.sh lib/*.sh templates/*.sh templates/*.sh.in tests/*.sh; do
+for f in install.sh lib/*.sh templates/*.sh templates/*.sh.in templates/completion.bash tests/*.sh; do
   bash -n "$f"
 done
 
@@ -24,7 +24,7 @@ if [ -n "$PY" ]; then
   rm -rf templates/__pycache__ tests/__pycache__
 fi
 
-SC_FILES=(install.sh lib/*.sh templates/settings-gui.sh templates/configure.sh.in templates/toggle.sh.in templates/minecraft-wrapper.sh.in templates/start-desktop-overlay.sh.in templates/nvidia-overlay-cli.sh.in templates/run-wrapper.sh.in tests/*.sh)
+SC_FILES=(install.sh lib/*.sh templates/settings-gui.sh templates/completion.bash templates/configure.sh.in templates/toggle.sh.in templates/minecraft-wrapper.sh.in templates/start-desktop-overlay.sh.in templates/nvidia-overlay-cli.sh.in templates/run-wrapper.sh.in tests/*.sh)
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -s bash -x -S warning -e SC1090,SC2034 "${SC_FILES[@]}"
 elif command -v nix >/dev/null 2>&1; then

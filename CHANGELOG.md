@@ -8,7 +8,17 @@ All notable changes to this project are documented in this file.
 
 - Appearance options in the GUI, `settings.conf`, MangoHud config and desktop
   overlay: background color, background opacity (0-100), text color, corner
-  radius (0-20) and text outline thickness (0-5).
+  radius (0-20) and text outline thickness (0-5). Optional GPU PCI address
+  override field in the GUI.
+- Extra statistics: average FPS (`fps_avg`), 0.1% low FPS (`fps_01`) and GPU
+  power limit (`gpu_power_limit`), including MangoHud `fps_metrics` handling
+  and desktop overlay values.
+- Compact always-on-top mini monitor window (`--mini` and app menu entry
+  "NVIDIA-overlay mini monitor") with GPU/CPU/RAM/fan RPM cards and mini
+  graphs.
+- Bash completion for `nvidia-overlay` installed in
+  `~/.local/share/bash-completion/completions/nvidia-overlay`.
+- "Toggle HUD" button in the settings window (same as Alt+R).
 - Named profiles: `--profile NAME`, `--save-profile NAME`, `--delete-profile
   NAME` and `--list-profiles`, plus profile load/save/delete controls in the
   settings app.

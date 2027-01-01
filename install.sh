@@ -30,6 +30,7 @@ Actions:
   --reconfigure, -c     Run the wizard again (language, position + statistics)
   --gui                 Open the graphical settings app
   --monitor             Open the graphical settings app on the GPU monitor tab
+  --mini                Open the compact always-on-top mini monitor
   --apply               Apply ~/.config/nvidia-overlay/settings.conf without questions
   --status              Show current GPU, settings, HUD and shortcut
   --doctor              Run a full diagnostic of the installation
@@ -110,6 +111,7 @@ while [ $# -gt 0 ]; do
     --steam-revert) MODE="steam_revert" ;;
     --gui) MODE="gui" ;;
     --monitor) MODE="monitor" ;;
+    --mini) MODE="mini" ;;
     --version) MODE="version" ;;
     --toggle) MODE="toggle" ;;
     --reset) MODE="reset" ;;
@@ -172,7 +174,9 @@ INSTALLED_APP="$INSTALL_DIR/app"
 INSTALLED_INSTALLER="$INSTALLED_APP/install.sh"
 SETTINGS_DESKTOP="$DATA_HOME/applications/nvidia-overlay-settings.desktop"
 SETTINGS_MONITOR_DESKTOP="$DATA_HOME/applications/nvidia-overlay-monitor.desktop"
+SETTINGS_MINI_DESKTOP="$DATA_HOME/applications/nvidia-overlay-mini.desktop"
 AUTOSTART_DESKTOP="$CONFIG_HOME/autostart/nvidia-overlay-desktop.desktop"
+COMPLETION_FILE="$DATA_HOME/bash-completion/completions/nvidia-overlay"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 ICON_PNG_FILE="$DATA_HOME/icons/hicolor/128x128/apps/nvidia-overlay.png"
 BIN_DIR="$HOME/.local/bin"
@@ -250,6 +254,11 @@ install_script_files() {
     && chmod 755 "$tmp" && mv "$tmp" "$BIN_RUN" \
     || die "Could not write $BIN_RUN."
 
+  mkdir -p "$(dirname "$COMPLETION_FILE")"
+  cp -a "$TEMPLATES_DIR/completion.bash" "$COMPLETION_FILE.tmp.$$" \
+    && chmod 644 "$COMPLETION_FILE.tmp.$$" && mv "$COMPLETION_FILE.tmp.$$" "$COMPLETION_FILE" \
+    || die "Could not write $COMPLETION_FILE."
+
   mkdir -p "$(dirname "$ICON_FILE")"
   cp -a "$TEMPLATES_DIR/nvidia-overlay.svg" "$ICON_FILE.tmp.$$" \
     && chmod 644 "$ICON_FILE.tmp.$$" && mv "$ICON_FILE.tmp.$$" "$ICON_FILE" \
@@ -273,6 +282,11 @@ install_script_files() {
     && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_MONITOR_DESKTOP" \
     || die "Could not write $SETTINGS_MONITOR_DESKTOP."
 
+  tmp="$SETTINGS_MINI_DESKTOP.tmp.$$"
+  render_template "$TEMPLATES_DIR/mini.desktop.in" SETTINGS_GUI > "$tmp" \
+    && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_MINI_DESKTOP" \
+    || die "Could not write $SETTINGS_MINI_DESKTOP."
+
   if have kbuildsycoca6; then
     kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
   fi
@@ -283,9 +297,11 @@ install_script_files() {
   ok "Icon installed: $ICON_FILE"
   ok "Icon (PNG) installed: $ICON_PNG_FILE"
   ok "Command installed: $BIN_WRAPPER"
+  ok "Bash completion installed: $COMPLETION_FILE"
   ok "Launcher wrapper installed: $BIN_RUN"
   ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay settings)"
   ok "GPU monitor installed: $SETTINGS_MONITOR_DESKTOP (app menu: NVIDIA-overlay monitor)"
+  ok "Mini monitor installed: $SETTINGS_MINI_DESKTOP (app menu: NVIDIA-overlay mini monitor)"
 }
 
 summary_metrics() {
@@ -379,6 +395,11 @@ show_status() {
   else
     warn "GPU monitor entry missing (run: $SCRIPT_DIR/install.sh --apply)"
   fi
+  if [ -f "$SETTINGS_MINI_DESKTOP" ]; then
+    ok "Mini monitor entry present (app menu: NVIDIA-overlay mini monitor)"
+  else
+    warn "Mini monitor entry missing (run: $SCRIPT_DIR/install.sh --apply)"
+  fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then ok "Icons present: $ICON_FILE, $ICON_PNG_FILE"; else warn "Icon missing"; fi
   if [ -x "$BIN_WRAPPER" ]; then ok "Command present: $BIN_WRAPPER"; else warn "Command missing: $BIN_WRAPPER"; fi
   if [ -x "$BIN_RUN" ]; then ok "Launcher wrapper present: $BIN_RUN"; else warn "Launcher wrapper missing: $BIN_RUN"; fi
@@ -468,7 +489,7 @@ do_uninstall() {
   uninstall_minecraft
 
   rm -rf "$INSTALL_DIR"
-  rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE"
+  rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$SETTINGS_MINI_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE" "$COMPLETION_FILE"
   if [ -f "$BIN_WRAPPER" ] && grep -q "$INSTALLED_APP" "$BIN_WRAPPER" 2>/dev/null; then
     rm -f "$BIN_WRAPPER"
   fi
@@ -607,12 +628,15 @@ if [ -n "$CLI_DELETE_PROFILE" ]; then
   exit 0
 fi
 
-if [ "$MODE" = "gui" ] || [ "$MODE" = "monitor" ]; then
+if [ "$MODE" = "gui" ] || [ "$MODE" = "monitor" ] || [ "$MODE" = "mini" ]; then
   if [ ! -x "$SETTINGS_GUI" ]; then
     die "The settings app is not installed yet; run: $SCRIPT_DIR/install.sh --apply"
   fi
   if [ "$MODE" = "monitor" ]; then
     exec "$SETTINGS_GUI" --monitor
+  fi
+  if [ "$MODE" = "mini" ]; then
+    exec "$SETTINGS_GUI" --mini
   fi
   exec "$SETTINGS_GUI"
 fi

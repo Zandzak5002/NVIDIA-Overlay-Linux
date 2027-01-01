@@ -47,6 +47,8 @@ assert settings["ROUND_CORNERS"] == "12"
 assert settings["OUTLINE_THICKNESS"] == "2.5"
 assert settings["STYLE"] == "nvidia"
 window.update_preview()
+window.gpu_pci_entry.set_text("0000:01:00.0")
+assert window.current_settings()["GPU_PCI"] == "0000:01:00.0"
 
 window.language_combo.set_active_id("nl")
 assert window.get_title() == "NVIDIA-overlay instellingen"
@@ -89,4 +91,27 @@ def check():
 
 
 GLib.timeout_add(500, check)
+Gtk.main()
+
+mini = mod.MiniMonitorWindow()
+mini.show_all()
+mini_state = {"ticks": 0}
+
+
+def mini_check():
+    mini_state["ticks"] += 1
+    if mini_state["ticks"] < 6:
+        return True
+    sample = mini.monitor_latest
+    assert sample.get("name"), sample
+    assert sample.get("fan_rpm") is not None
+    assert len(mini.graphs["gpu"].samples) > 0
+    assert mini.toggle_button.get_label() == "Toggle HUD"
+    print("Mini monitor tests ok", flush=True)
+    mini.destroy()
+    Gtk.main_quit()
+    return False
+
+
+GLib.timeout_add(500, mini_check)
 Gtk.main()

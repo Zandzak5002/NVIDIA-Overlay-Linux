@@ -93,6 +93,11 @@ TEXT = {
         "offset_x": "Horizontal distance from edge (px)",
         "offset_y": "Vertical distance from edge (px)",
         "gpu_label": "GPU name in HUD",
+        "gpu_pci": "GPU PCI address (optional)",
+        "status_error_pci": "The GPU PCI address may only contain hex digits, ':' and '.'.",
+        "toggle_overlay": "Toggle HUD",
+        "status_toggled": "Overlay toggled.",
+        "status_toggle_error": "Could not toggle the overlay.",
         "preview": "Live preview",
         "save": "Save",
         "defaults": "Defaults",
@@ -150,6 +155,8 @@ TEXT = {
         "monitor_export_failed": "Could not export the GPU history.",
         "monitor_save": "Save",
         "monitor_cancel": "Cancel",
+        "mini_open_settings": "Open settings",
+        "mini_always_on_top": "Always on top",
         "monitor_no_processes": "No GPU processes found",
         "monitor_pause": "Pause",
         "monitor_resume": "Resume",
@@ -162,6 +169,8 @@ TEXT = {
         "metric_labels": {
             "fps": "FPS",
             "fps_1pct": "1% low FPS",
+            "fps_avg": "Average FPS",
+            "fps_01": "0.1% low FPS",
             "frametime": "Frametime (ms)",
             "frametime_graph": "Frametime graph",
             "gpu_usage": "GPU usage (%)",
@@ -169,6 +178,7 @@ TEXT = {
             "gpu_clock": "GPU clock (MHz)",
             "gpu_mem_clock": "VRAM clock (MHz)",
             "gpu_power": "GPU power (W)",
+            "gpu_power_limit": "GPU power limit (W)",
             "gpu_fan": "GPU fan (%)",
             "vram": "VRAM usage",
             "cpu_usage": "CPU usage (%)",
@@ -179,6 +189,8 @@ TEXT = {
         "preview_labels": {
             "fps": "FPS",
             "fps_1pct": "1%",
+            "fps_avg": "Avg FPS",
+            "fps_01": "0.1%",
             "frametime": "Frametime",
             "frametime_graph": "",
             "gpu_usage": "GPU",
@@ -186,6 +198,7 @@ TEXT = {
             "gpu_clock": "GPU Clock",
             "gpu_mem_clock": "VRAM Clock",
             "gpu_power": "GPU Power",
+            "gpu_power_limit": "GPU Power Limit",
             "gpu_fan": "GPU Fan",
             "vram": "VRAM",
             "cpu_usage": "CPU",
@@ -244,6 +257,11 @@ TEXT = {
         "offset_x": "Horizontale afstand tot rand (px)",
         "offset_y": "Verticale afstand tot rand (px)",
         "gpu_label": "GPU-naam in HUD",
+        "gpu_pci": "GPU PCI-adres (optioneel)",
+        "status_error_pci": "Het GPU PCI-adres mag alleen hexadecimale tekens, ':' en '.' bevatten.",
+        "toggle_overlay": "HUD aan/uit",
+        "status_toggled": "Overlay aan/uit gezet.",
+        "status_toggle_error": "Kon de overlay niet aan/uit zetten.",
         "preview": "Live voorbeeld",
         "save": "Opslaan",
         "defaults": "Standaardwaarden",
@@ -301,6 +319,8 @@ TEXT = {
         "monitor_export_failed": "Kon de GPU-geschiedenis niet exporteren.",
         "monitor_save": "Opslaan",
         "monitor_cancel": "Annuleren",
+        "mini_open_settings": "Instellingen openen",
+        "mini_always_on_top": "Altijd bovenop",
         "monitor_no_processes": "Geen GPU-processen gevonden",
         "monitor_pause": "Pauzeren",
         "monitor_resume": "Hervatten",
@@ -313,6 +333,8 @@ TEXT = {
         "metric_labels": {
             "fps": "FPS",
             "fps_1pct": "1% low FPS",
+            "fps_avg": "Average FPS",
+            "fps_01": "0.1% low FPS",
             "frametime": "Frametime (ms)",
             "frametime_graph": "Frametime-grafiek",
             "gpu_usage": "GPU-gebruik (%)",
@@ -320,6 +342,7 @@ TEXT = {
             "gpu_clock": "GPU-kloksnelheid (MHz)",
             "gpu_mem_clock": "VRAM-kloksnelheid (MHz)",
             "gpu_power": "GPU-vermogen (W)",
+            "gpu_power_limit": "GPU-vermogenlimiet (W)",
             "gpu_fan": "GPU-fan (%)",
             "vram": "VRAM-gebruik",
             "cpu_usage": "CPU-gebruik (%)",
@@ -330,6 +353,8 @@ TEXT = {
         "preview_labels": {
             "fps": "FPS",
             "fps_1pct": "1%",
+            "fps_avg": "Avg FPS",
+            "fps_01": "0.1%",
             "frametime": "Frametime",
             "frametime_graph": "",
             "gpu_usage": "GPU",
@@ -337,6 +362,7 @@ TEXT = {
             "gpu_clock": "GPU Clock",
             "gpu_mem_clock": "VRAM Clock",
             "gpu_power": "GPU Power",
+            "gpu_power_limit": "GPU Power Limit",
             "gpu_fan": "GPU Fan",
             "vram": "VRAM",
             "cpu_usage": "CPU",
@@ -350,6 +376,8 @@ TEXT = {
 SAMPLE_VALUES = {
     "fps": "60",
     "fps_1pct": "54",
+    "fps_avg": "60",
+    "fps_01": "48",
     "frametime": "16.7ms",
     "frametime_graph": "16.7ms",
     "gpu_usage": "38%",
@@ -357,6 +385,7 @@ SAMPLE_VALUES = {
     "gpu_clock": "1470MHz",
     "gpu_mem_clock": "7000MHz",
     "gpu_power": "24.0W",
+    "gpu_power_limit": "70W",
     "gpu_fan": "51%",
     "vram": "3.2GiB",
     "cpu_usage": "26%",
@@ -606,6 +635,7 @@ class SettingsWindow(Gtk.Window):
         self.profile_delete_button = None
         self.export_button = None
         self.import_button = None
+        self.toggle_button = None
 
         self.set_default_size(940, 760)
         self.set_border_width(12)
@@ -662,6 +692,9 @@ class SettingsWindow(Gtk.Window):
         self.defaults_button = Gtk.Button()
         self.defaults_button.connect("clicked", self.on_defaults)
         buttons.pack_start(self.defaults_button, False, False, 0)
+        self.toggle_button = Gtk.Button()
+        self.toggle_button.connect("clicked", self.on_toggle_overlay)
+        buttons.pack_start(self.toggle_button, False, False, 0)
         self.export_button = Gtk.Button()
         self.export_button.connect("clicked", self.on_export_settings)
         buttons.pack_start(self.export_button, False, False, 0)
@@ -861,6 +894,12 @@ class SettingsWindow(Gtk.Window):
         self.gpu_entry = Gtk.Entry()
         self.gpu_entry.connect("changed", self.on_simple_changed)
         grid.attach(self.gpu_entry, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("gpu_pci"), 0, row, 1, 1)
+        self.gpu_pci_entry = Gtk.Entry()
+        self.gpu_pci_entry.connect("changed", self.on_simple_changed)
+        grid.attach(self.gpu_pci_entry, 1, row, 1, 1)
 
         self.tabs["appearance"] = grid
         self.notebook.append_page(grid, Gtk.Label(label="Appearance"))
@@ -1311,6 +1350,7 @@ class SettingsWindow(Gtk.Window):
         self.offset_x_spin.set_value(int(settings["OFFSET_X"]))
         self.offset_y_spin.set_value(int(settings["OFFSET_Y"]))
         self.gpu_entry.set_text(settings.get("GPU_LABEL", ""))
+        self.gpu_pci_entry.set_text(settings.get("GPU_PCI", ""))
         self.color_button.set_sensitive(settings["STYLE"] == "nvidia")
         self.previous_style = settings["STYLE"]
         self.updating = False
@@ -1376,6 +1416,8 @@ class SettingsWindow(Gtk.Window):
             self.monitor_copy_button.set_label(self.t("monitor_copy"))
         if self.monitor_export_button is not None:
             self.monitor_export_button.set_label(self.t("monitor_export"))
+        if self.toggle_button is not None:
+            self.toggle_button.set_label(self.t("toggle_overlay"))
         if self.profile_load_button is not None:
             self.profile_load_button.set_label(self.t("profile_load"))
             self.profile_save_button.set_label(self.t("profile_save"))
@@ -1454,6 +1496,7 @@ class SettingsWindow(Gtk.Window):
                 "OFFSET_X": str(int(self.offset_x_spin.get_value())),
                 "OFFSET_Y": str(int(self.offset_y_spin.get_value())),
                 "GPU_LABEL": self.gpu_entry.get_text().strip(),
+                "GPU_PCI": self.gpu_pci_entry.get_text().strip(),
             }
         )
         return settings
@@ -1797,6 +1840,17 @@ class SettingsWindow(Gtk.Window):
     def update_preview(self):
         self.preview_area.queue_draw()
 
+    def on_toggle_overlay(self, button):
+        toggle = os.path.join(SCRIPT_DIR, "toggle.sh")
+        if not os.path.isfile(toggle):
+            self.set_status("status_toggle_error")
+            return
+        try:
+            subprocess.Popen([toggle], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.set_status("status_toggled")
+        except OSError:
+            self.set_status("status_toggle_error")
+
     def on_defaults(self):
         defaults = model.default_settings()
         current = self.current_settings()
@@ -1848,6 +1902,10 @@ class SettingsWindow(Gtk.Window):
             return
         if offset_x < 0 or offset_x > 5000 or offset_y < 0 or offset_y > 5000:
             self.set_status("status_error_offsets")
+            return
+        pci = settings.get("GPU_PCI", "")
+        if pci and any(ch not in "0123456789abcdefABCDEF:." for ch in pci):
+            self.set_status("status_error_pci")
             return
         normalized = model.normalize_settings(settings)
         try:
@@ -1910,10 +1968,219 @@ class SettingsWindow(Gtk.Window):
         return False
 
 
+class MiniMonitorWindow(Gtk.Window):
+    def __init__(self):
+        Gdk.set_program_class("nvidia-overlay-monitor")
+        GLib.set_prgname("nvidia-overlay-monitor")
+        super().__init__(title="NVIDIA-overlay mini monitor")
+        self.settings = model.parse_settings(SETTINGS_FILE)
+        self.language = self.settings["LANGUAGE"]
+        self.monitor_latest = {}
+        self.monitor_queue = queue.Queue()
+        self.monitor_stop = threading.Event()
+        self.monitor_interval = 1.0
+        self.timer_id = None
+        self.cards = {}
+        self.graphs = {}
+        self.set_default_size(520, 360)
+        self.set_border_width(10)
+        icon = find_icon()
+        if icon:
+            try:
+                self.set_icon_from_file(icon)
+            except Exception:
+                pass
+        css = Gtk.CssProvider()
+        css.load_from_data(b".mini-card { background-color: rgba(128,128,128,0.10); border-radius: 8px; padding: 8px; }\n")
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.add(outer)
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.info_label = Gtk.Label(xalign=0)
+        self.info_label.set_ellipsize(Pango.EllipsizeMode.END)
+        self.info_label.set_text(self.t("monitor_waiting"))
+        top.pack_start(self.info_label, True, True, 0)
+        self.keep_check = Gtk.CheckButton(label=self.t("mini_always_on_top"))
+        self.keep_check.set_active(True)
+        self.keep_check.connect("toggled", self.on_keep_above)
+        top.pack_end(self.keep_check, False, False, 0)
+        outer.pack_start(top, False, False, 0)
+        grid = Gtk.Grid()
+        grid.set_column_spacing(8)
+        grid.set_row_spacing(8)
+        grid.set_column_homogeneous(True)
+        card_specs = [
+            ("gpu", "monitor_card_gpu"),
+            ("temp", "monitor_card_temp"),
+            ("fan", "monitor_card_fan"),
+            ("power", "monitor_card_power"),
+            ("vram", "monitor_card_vram"),
+            ("clock", "monitor_card_clock"),
+            ("cpu", "monitor_card_cpu"),
+            ("ram", "monitor_card_ram"),
+        ]
+        for index, (key, label_key) in enumerate(card_specs):
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            card.get_style_context().add_class("mini-card")
+            title = Gtk.Label(xalign=0)
+            title.set_text(self.t(label_key))
+            value = Gtk.Label(xalign=0)
+            value.set_markup('<span size="large" weight="bold">--</span>')
+            sub = Gtk.Label(xalign=0)
+            sub.set_text("")
+            card.pack_start(title, False, False, 0)
+            card.pack_start(value, False, False, 0)
+            card.pack_start(sub, False, False, 0)
+            grid.attach(card, index % 4, index // 4, 1, 1)
+            self.cards[key] = (value, sub)
+        outer.pack_start(grid, False, False, 0)
+        graphs = Gtk.Grid()
+        graphs.set_column_spacing(8)
+        graphs.set_column_homogeneous(True)
+        for index, (key, title_key, color, unit, fixed_max) in enumerate(
+            [
+                ("gpu", "monitor_graph_gpu", "#76B900", "%", 100),
+                ("temp", "monitor_graph_temp", "#f59e0b", "\u00b0C", None),
+            ]
+        ):
+            card = GraphCard(key, self.t(title_key), color, unit, fixed_max)
+            card.area.set_size_request(-1, 52)
+            graphs.attach(card, index, 0, 1, 1)
+            self.graphs[key] = card
+        outer.pack_start(graphs, False, False, 0)
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.toggle_button = Gtk.Button(label=self.t("toggle_overlay"))
+        self.toggle_button.connect("clicked", self.on_toggle_overlay)
+        buttons.pack_start(self.toggle_button, False, False, 0)
+        open_button = Gtk.Button(label=self.t("mini_open_settings"))
+        open_button.connect("clicked", self.on_open_settings)
+        buttons.pack_end(open_button, False, False, 0)
+        outer.pack_start(buttons, False, False, 0)
+        self.connect("destroy", self.on_destroy)
+        self.set_keep_above(True)
+        self.timer_id = GLib.timeout_add(250, self.poll)
+        self.worker = threading.Thread(target=self.sample_loop, daemon=True)
+        self.worker.start()
+
+    def t(self, key, **kwargs):
+        table = TEXT.get(self.language, TEXT["en"])
+        value = table.get(key, TEXT["en"].get(key, key))
+        if kwargs:
+            try:
+                return value.format(**kwargs)
+            except Exception:
+                return value
+        return value
+
+    def sample_loop(self):
+        cpu = gpu_monitor.CpuSampler()
+        last_gpu = {}
+        while not self.monitor_stop.is_set():
+            started = time.time()
+            try:
+                gpu = gpu_monitor.query_gpu(self.settings.get("GPU_PCI", ""))
+                if gpu:
+                    last_gpu = gpu
+                sample = {}
+                sample.update(last_gpu)
+                sample.update(cpu.collect())
+                while not self.monitor_queue.empty():
+                    try:
+                        self.monitor_queue.get_nowait()
+                    except queue.Empty:
+                        break
+                self.monitor_queue.put(sample)
+            except Exception:
+                pass
+            elapsed = time.time() - started
+            self.monitor_stop.wait(max(0.2, self.monitor_interval - elapsed))
+
+    def poll(self):
+        latest = None
+        while True:
+            try:
+                latest = self.monitor_queue.get_nowait()
+            except queue.Empty:
+                break
+        if latest is not None:
+            self.update_sample(latest)
+        return True
+
+    def set_card(self, key, value, sub=""):
+        value_label, sub_label = self.cards[key]
+        escaped = GLib.markup_escape_text(str(value))
+        value_label.set_markup(f'<span size="large" weight="bold">{escaped}</span>')
+        sub_label.set_text(str(sub))
+
+    def format_metric(self, value, decimals, suffix):
+        if value is None:
+            return "N/A"
+        if decimals == 0:
+            return f"{value:.0f}{suffix}"
+        return f"{value:.{decimals}f}{suffix}"
+
+    def update_sample(self, sample):
+        self.monitor_latest = sample
+        name = sample.get("name", "")
+        driver = sample.get("driver", "")
+        if name:
+            self.info_label.set_text(f"{name}  \u00b7  driver {driver}" if driver else name)
+        else:
+            self.info_label.set_text(self.t("monitor_no_gpu"))
+        self.set_card("gpu", self.format_metric(sample.get("gpu_util"), 0, "%"))
+        self.set_card("temp", self.format_metric(sample.get("temp"), 0, " \u00b0C"))
+        fan_rpm = sample.get("fan_rpm")
+        self.set_card("fan", self.format_metric(sample.get("fan"), 0, "%"), f"{fan_rpm:.0f} RPM" if fan_rpm is not None else "")
+        self.set_card("power", self.format_metric(sample.get("power"), 1, " W"))
+        vram_used = sample.get("vram_used_mib")
+        vram_total = sample.get("vram_total_mib")
+        vram_sub = f"{vram_used / 1024.0:.1f}/{vram_total / 1024.0:.1f} GiB" if vram_used is not None and vram_total is not None else ""
+        self.set_card("vram", self.format_metric(sample.get("vram_pct"), 0, "%"), vram_sub)
+        self.set_card("clock", self.format_metric(sample.get("clock_graphics"), 0, " MHz"))
+        self.set_card("cpu", self.format_metric(sample.get("cpu_usage"), 0, "%"), f"{sample.get('cpu_temp'):.0f} \u00b0C" if sample.get("cpu_temp") is not None else "")
+        ram_sub = f"{sample.get('ram_used_gib'):.1f}/{sample.get('ram_total_gib'):.1f} GiB" if sample.get("ram_used_gib") is not None and sample.get("ram_total_gib") is not None else ""
+        self.set_card("ram", self.format_metric(sample.get("ram_pct"), 0, "%"), ram_sub)
+        self.graphs["gpu"].add_sample(sample.get("gpu_util"))
+        self.graphs["temp"].add_sample(sample.get("temp"))
+
+    def on_keep_above(self, check):
+        self.set_keep_above(check.get_active())
+
+    def on_toggle_overlay(self, button):
+        toggle = os.path.join(SCRIPT_DIR, "toggle.sh")
+        if os.path.isfile(toggle):
+            try:
+                subprocess.Popen([toggle], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
+
+    def on_open_settings(self, button):
+        script = os.path.join(SCRIPT_DIR, "settings-gui.sh")
+        if os.path.isfile(script):
+            try:
+                subprocess.Popen([script, "--monitor"])
+            except OSError:
+                pass
+
+    def on_destroy(self, widget):
+        self.monitor_stop.set()
+        if self.timer_id is not None:
+            GLib.source_remove(self.timer_id)
+            self.timer_id = None
+
+
 def main():
     start_monitor = "--monitor" in sys.argv[1:]
-    args = [arg for arg in sys.argv[1:] if arg != "--monitor"]
+    start_mini = "--mini" in sys.argv[1:]
+    args = [arg for arg in sys.argv[1:] if arg not in ("--monitor", "--mini")]
     Gtk.init(args)
+    if start_mini:
+        window = MiniMonitorWindow()
+        window.show_all()
+        Gtk.main()
+        return 0
     window = SettingsWindow()
     window.show_all()
     window.color_button.set_sensitive(window.active_id(window.style_combo) == "nvidia")

@@ -103,6 +103,11 @@ run_doctor() {
   else
     doctor_warn "GPU monitor entry missing (run install.sh --apply)"
   fi
+  if [ -f "$SETTINGS_MINI_DESKTOP" ]; then
+    doctor_ok "Mini monitor entry installed"
+  else
+    doctor_warn "Mini monitor entry missing (run install.sh --apply)"
+  fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then
     doctor_ok "Icons installed (SVG + PNG)"
   else

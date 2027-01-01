@@ -22,6 +22,8 @@ are detected automatically).
 
 ![GPU monitor](docs/gpu-monitor.png)
 
+![Mini monitor](docs/mini-monitor.png)
+
 ![HUD preview](docs/hud-preview.png)
 
 The settings window is a single GTK3 window with a live preview and a GPU
@@ -50,6 +52,8 @@ the optional always-on-top desktop overlay.
   **what** it shows (presets NVIDIA App / Minimal / Full / FPS only / Custom,
   or per-statistic checkboxes), its **offset from the edge**, **labels**,
   **separators** (`|`), **accent color** with a color picker and **font size**.
+- Extra statistics: **average FPS**, **0.1% low FPS** and **GPU power limit**
+  (in the Full preset and as checkboxes in the GUI).
 - **English and Dutch** interface in the settings window and installer
   (`--lang en|nl`).
 - **GPU Monitor** (task-manager style, in the settings app or `nvidia-overlay
@@ -60,6 +64,10 @@ the optional always-on-top desktop overlay.
   MiB). Includes Pause/Resume, Reset graphs, Copy stats, Export CSV, a
   configurable refresh interval and separate fan RPM / VRAM clock graphs.
   Also available as the app menu entry **"NVIDIA-overlay monitor"**.
+- **Mini monitor**: compact always-on-top window with GPU usage, temperature,
+  fan %/RPM, power, VRAM, clock, CPU and RAM plus two mini graphs. Open it from
+  the app menu entry **"NVIDIA-overlay mini monitor"** or with `nvidia-overlay
+  --mini`; an "Always on top" checkbox is included.
 - Only the NVIDIA GPU is shown (the Intel/AMD iGPU is filtered out).
 - Automatic **Modrinth App / Minecraft** integration (including the sandboxed
   launch environment Modrinth uses).
@@ -74,8 +82,9 @@ the optional always-on-top desktop overlay.
   ATLauncher, Lutris, Heroic and other launchers.
 - Installs a `nvidia-overlay` command in `~/.local/bin`, with `--status`,
   `--status --json`, `--apply`, `--doctor`, `--reconfigure`, `--version`,
-  `--toggle`, `--reset`, `--profile`, `--export`, `--import`, `--steam*` and
-  `--uninstall`.
+  `--toggle`, `--reset`, `--profile`, `--export`, `--import`, `--steam*`,
+  `--gui`, `--monitor`, `--mini` and `--uninstall`, plus bash completion in
+  `~/.local/share/bash-completion/completions/nvidia-overlay`.
 - Custom application icon shown in the app menu, titlebar and taskbar.
 - Installs in your own nix profile: **no sudo** and no changes to
   `configuration.nix` required.
@@ -297,16 +306,17 @@ window with a live HUD preview and four tabs:
   - **Style**: *Clean (small, transparent, white)* or *NVIDIA App (colored)*;
   - **Preset**: NVIDIA App, Minimal, Full, FPS only or Custom;
   - **Language**: English or Nederlands;
+  - **Profile**: load, save as, or delete named profiles;
   - **Overlay over whole desktop / all apps (optional; always on top)** - off
     by default (extra KWin compositing/scan-out cost); tick to enable (this
     also starts the optional desktop overlay);
   - **Show labels** in the overlay (off = values only);
   - **Show separators** (`|`) between the FPS / GPU / VRAM / CPU / RAM groups
     when labels are off.
-- **Statistics**: per-statistic checkboxes: FPS, 1% low, frametime, frametime
-  graph, GPU usage/temp/clock/VRAM clock/power/fan, VRAM, CPU
-  usage/temp/clock and RAM. Selecting a checkbox switches the preset to
-  Custom.
+- **Statistics**: per-statistic checkboxes: FPS, 1% low, average FPS, 0.1%
+  low FPS, frametime, frametime graph, GPU usage/temp/clock/VRAM
+  clock/power/power limit/fan, VRAM, CPU usage/temp/clock and RAM. Selecting
+  a checkbox switches the preset to Custom.
 - **Appearance**:
   - **Accent color** with a color picker (only used with the *nvidia* style);
   - **Background color**, **background opacity** (0-100), **text color**,
@@ -317,13 +327,13 @@ window with a live HUD preview and four tabs:
     the chosen edge (a higher height moves the HUD further down for top
     positions or further up for bottom positions; this moves both the desktop
     overlay and the in-game HUD);
-  - **GPU name in HUD** (automatic, e.g. `RTX 4060`).
+  - **GPU name in HUD** (automatic, e.g. `RTX 4060`);
+  - **GPU PCI address** (optional override for multi-GPU systems).
 - **GPU Monitor**:
   - live summary cards for GPU usage, VRAM, temperature, power, fan speed
     (percentage and RPM), GPU clock, CPU and RAM;
-  - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed
-    (with percentage and RPM in the header), GPU clock, CPU usage and RAM
-    usage;
+  - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed,
+    fan RPM, GPU clock, VRAM clock, CPU usage and RAM usage;
   - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed,
     fan RPM, GPU clock, VRAM clock, CPU usage and RAM usage;
   - GPU process list with PID, type, process name, GPU %, MEM % and VRAM in
@@ -359,7 +369,9 @@ nvidia-overlay --reconfigure
 ```
 
 The first two open the graphical settings, `--monitor` opens it directly on
-the GPU Monitor tab, and the last two open the text wizard.
+the GPU Monitor tab, and the last two open the text wizard. `nvidia-overlay
+--mini` opens the compact mini monitor window. The settings window also has a
+**Toggle HUD** button (same as Alt+R) and **Export.../Import...** buttons.
 
 All settings are also stored in `~/.config/nvidia-overlay/settings.conf`:
 
@@ -391,9 +403,10 @@ OFFSET_Y="12"
 - `POSITION`: `top-left`, `top-right`, `bottom-left`, `bottom-right`,
   `top-center` or `bottom-center`.
 - `PRESET`: `nvidia`, `minimal`, `full`, `fps` or `custom`.
-- `METRICS`: any combination of `fps`, `fps_1pct`, `frametime`,
-  `frametime_graph`, `gpu_usage`, `gpu_temp`, `gpu_clock`, `gpu_mem_clock`,
-  `gpu_power`, `gpu_fan`, `vram`, `cpu_usage`, `cpu_temp`, `cpu_clock`, `ram`.
+- `METRICS`: any combination of `fps`, `fps_1pct`, `fps_avg`, `fps_01`,
+  `frametime`, `frametime_graph`, `gpu_usage`, `gpu_temp`, `gpu_clock`,
+  `gpu_mem_clock`, `gpu_power`, `gpu_power_limit`, `gpu_fan`, `vram`,
+  `cpu_usage`, `cpu_temp`, `cpu_clock`, `ram`.
 - `GPU_PCI` / `GPU_LABEL`: auto-detected; override manually if needed.
 - `STYLE`: `clean` (small, transparent, white) or `nvidia` (colored on a dark
   bar).
@@ -431,6 +444,7 @@ nvidia-overlay --yes --position top-right --preset minimal
 nvidia-overlay --yes --preset fps --separators 0
 nvidia-overlay --gui
 nvidia-overlay --monitor
+nvidia-overlay --mini
 nvidia-overlay --save-profile gaming --position bottom-left --preset minimal
 nvidia-overlay --profile gaming
 nvidia-overlay --list-profiles
@@ -564,6 +578,7 @@ nvidia-overlay/
 │   └── doctor.sh
 ├── templates/
 │   ├── MangoHud.conf.in
+│   ├── completion.bash
 │   ├── toggle.sh.in
 │   ├── desktop-overlay.py
 │   ├── start-desktop-overlay.sh.in
@@ -577,6 +592,7 @@ nvidia-overlay/
 │   ├── steam_config.py
 │   ├── settings.desktop.in
 │   ├── monitor.desktop.in
+│   ├── mini.desktop.in
 │   ├── nvidia-overlay-cli.sh.in
 │   ├── run-wrapper.sh.in
 │   ├── nvidia-overlay.svg
@@ -590,6 +606,7 @@ nvidia-overlay/
 ├── docs/
 │   ├── settings-gui.png
 │   ├── gpu-monitor.png
+│   ├── mini-monitor.png
 │   └── hud-preview.png
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
@@ -608,6 +625,8 @@ nvidia-overlay/
 - `settings-gui.py` is a GTK3 application run through the
   `nvidia-overlay-python` runtime. It writes `settings.conf` and runs
   `install.sh --apply` in the background; the window stays open.
+- The mini monitor window is part of the same GTK app (`settings-gui.py
+  --mini`) and uses the same sampling helpers without the process list.
 - The GPU Monitor tab samples `nvidia-smi` (and reads `/proc` for CPU/RAM) once
   per second in a background thread (interval adjustable from 1 to 10
   seconds), keeps 120 samples per graph and refreshes the process list every

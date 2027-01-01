@@ -30,6 +30,8 @@ POSITIONS = ["top-left", "top-right", "bottom-left", "bottom-right", "top-center
 METRICS = [
     ("fps", "FPS"),
     ("fps_1pct", "1%"),
+    ("fps_avg", "Avg FPS"),
+    ("fps_01", "0.1%"),
     ("frametime", "Frametime"),
     ("frametime_graph", None),
     ("gpu_usage", "GPU"),
@@ -37,6 +39,7 @@ METRICS = [
     ("gpu_clock", "GPU Clock"),
     ("gpu_mem_clock", "VRAM Clock"),
     ("gpu_power", "GPU Power"),
+    ("gpu_power_limit", "GPU Power Limit"),
     ("gpu_fan", "GPU Fan"),
     ("vram", "VRAM"),
     ("cpu_usage", "CPU"),
@@ -92,9 +95,9 @@ def metric_list(value):
     wanted = set(tokens)
     if "gpu_mem_clock" in wanted:
         wanted.add("vram")
-    if wanted & {"gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_fan", "vram"}:
+    if wanted & {"gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_power_limit", "gpu_fan", "vram"}:
         wanted.add("gpu_usage")
-    if "fps_1pct" in wanted or "frametime" in wanted:
+    if "fps_1pct" in wanted or "fps_avg" in wanted or "fps_01" in wanted or "frametime" in wanted:
         wanted.add("fps")
     return [m for m, _ in METRICS if m in wanted]
 
@@ -107,9 +110,9 @@ def to_float(value):
 
 
 def metric_group(metric):
-    if metric in ("fps", "fps_1pct", "frametime"):
+    if metric in ("fps", "fps_1pct", "fps_avg", "fps_01", "frametime"):
         return "fps"
-    if metric in ("gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_fan"):
+    if metric in ("gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_power_limit", "gpu_fan"):
         return "gpu"
     if metric == "vram":
         return "vram"
@@ -415,6 +418,8 @@ class DesktopOverlay:
         v = {
             "fps": "N/A",
             "fps_1pct": "N/A",
+            "fps_avg": "N/A",
+            "fps_01": "N/A",
             "frametime": "N/A",
         }
         v["gpu_usage"] = fmt(g.get("usage"), 0, "%") if g else "N/A"
@@ -422,6 +427,7 @@ class DesktopOverlay:
         v["gpu_clock"] = fmt(g.get("clock"), 0, "MHz") if g else "N/A"
         v["gpu_mem_clock"] = fmt(g.get("mem_clock"), 0, "MHz") if g else "N/A"
         v["gpu_power"] = fmt(g.get("power"), 1, "W") if g else "N/A"
+        v["gpu_power_limit"] = fmt(g.get("power_limit"), 0, "W") if g else "N/A"
         if g:
             fan_pct = g.get("fan")
             fan_rpm = g.get("fan_rpm")
@@ -446,7 +452,7 @@ class DesktopOverlay:
         text_hex = "#" + self.text_color
         if self.style == "clean":
             return text_hex
-        if metric.startswith("gpu") or metric in ("vram", "fps", "fps_1pct", "frametime"):
+        if metric.startswith("gpu") or metric in ("vram", "fps", "fps_1pct", "fps_avg", "fps_01", "frametime"):
             return "#" + self.accent
         return text_hex
 

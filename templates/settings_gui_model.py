@@ -5,6 +5,8 @@ POSITIONS = ["top-left", "top-right", "bottom-left", "bottom-right", "top-center
 ALL_METRICS = [
     "fps",
     "fps_1pct",
+    "fps_avg",
+    "fps_01",
     "frametime",
     "frametime_graph",
     "gpu_usage",
@@ -12,6 +14,7 @@ ALL_METRICS = [
     "gpu_clock",
     "gpu_mem_clock",
     "gpu_power",
+    "gpu_power_limit",
     "gpu_fan",
     "vram",
     "cpu_usage",
@@ -50,6 +53,8 @@ LANGUAGES = ["en", "nl"]
 METRIC_LABELS = {
     "fps": ("FPS", "FPS"),
     "fps_1pct": ("1% low FPS", "1% low FPS"),
+    "fps_avg": ("Average FPS", "Gemiddelde FPS"),
+    "fps_01": ("0.1% low FPS", "0.1% low FPS"),
     "frametime": ("Frametime (ms)", "Frametime (ms)"),
     "frametime_graph": ("Frametime graph", "Frametime-grafiek"),
     "gpu_usage": ("GPU usage (%)", "GPU-gebruik (%)"),
@@ -57,6 +62,7 @@ METRIC_LABELS = {
     "gpu_clock": ("GPU clock (MHz)", "GPU-kloksnelheid (MHz)"),
     "gpu_mem_clock": ("VRAM clock (MHz)", "VRAM-kloksnelheid (MHz)"),
     "gpu_power": ("GPU power (W)", "GPU-vermogen (W)"),
+    "gpu_power_limit": ("GPU power limit (W)", "GPU-vermogenlimiet (W)"),
     "gpu_fan": ("GPU fan (%)", "GPU-fan (%)"),
     "vram": ("VRAM usage", "VRAM-gebruik"),
     "cpu_usage": ("CPU usage (%)", "CPU-gebruik (%)"),
@@ -109,11 +115,12 @@ def normalize_metrics(value):
         "gpu_clock",
         "gpu_mem_clock",
         "gpu_power",
+        "gpu_power_limit",
         "gpu_fan",
         "vram",
     }:
         wanted.add("gpu_usage")
-    if "fps_1pct" in wanted or "frametime" in wanted:
+    if "fps_1pct" in wanted or "fps_avg" in wanted or "fps_01" in wanted or "frametime" in wanted:
         wanted.add("fps")
     if "frametime_graph" in wanted:
         wanted.add("frametime")

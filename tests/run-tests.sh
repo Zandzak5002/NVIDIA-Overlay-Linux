@@ -53,6 +53,8 @@ assert_file "$TMPHOME/.local/share/nvidia-overlay/gpu_monitor.py"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/app/install.sh"
 assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop"
 assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
+assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-mini.desktop"
+assert_file "$TMPHOME/.local/share/bash-completion/completions/nvidia-overlay"
 assert_file "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 assert_file "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
 assert_file "$TMPHOME/.local/bin/nvidia-overlay"
@@ -67,6 +69,8 @@ assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'SHOW_SEPARATORS
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'LANGUAGE="en"'
 assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop" "StartupWMClass=nvidia-overlay-settings"
 assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop" "--monitor"
+assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-mini.desktop" "--mini"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "fps_metrics=0.01"
 
 if grep -qE '^[[:space:]]*#' "$TMPHOME/.config/MangoHud/MangoHud.conf" "$TMPHOME/.config/nvidia-overlay/settings.conf"; then
   fail "generated config files contain comments"
@@ -107,6 +111,8 @@ run_installer --export "$TMPHOME/exported.conf" >/dev/null
 assert_file "$TMPHOME/exported.conf"
 assert_contains "$TMPHOME/exported.conf" 'POSITION="top-left"'
 run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --position bottom-right --preset full >/dev/null
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "fps_metrics=avg,0.01,0.001"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_power_limit"
 run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --import "$TMPHOME/exported.conf" >/dev/null
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'POSITION="top-left"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'PRESET="minimal"'
@@ -143,6 +149,10 @@ import steam_config
 
 assert model.normalize_metrics("gpu_temp") == ["gpu_usage", "gpu_temp"]
 assert model.normalize_metrics("fps_1pct") == ["fps", "fps_1pct"]
+assert model.normalize_metrics("fps_avg") == ["fps", "fps_avg"]
+assert model.normalize_metrics("fps_01") == ["fps", "fps_01"]
+assert model.normalize_metrics("gpu_power_limit") == ["gpu_usage", "gpu_power_limit"]
+assert "fps_avg" in model.METRICS_FULL and "gpu_power_limit" in model.METRICS_FULL
 assert model.preset_for_metrics(model.METRICS_FPS) == "fps"
 assert model.PRESETS["minimal"] == model.METRICS_MINIMAL
 assert gpu_monitor.to_float("52") == 52.0
@@ -233,6 +243,8 @@ assert_not_exists "$TMPHOME/.config/nvidia-overlay/settings.conf"
 assert_not_exists "$TMPHOME/.local/share/nvidia-overlay"
 assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop"
 assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
+assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-mini.desktop"
+assert_not_exists "$TMPHOME/.local/share/bash-completion/completions/nvidia-overlay"
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
 assert_not_exists "$TMPHOME/.local/bin/nvidia-overlay"
