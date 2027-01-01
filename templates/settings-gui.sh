@@ -80,6 +80,8 @@ show_form() {
   local args=(
     --form
     --title="$title"
+    --class="nvidia-overlay-settings"
+    --name="nvidia-overlay-settings"
     --window-icon="$icon"
     --width=580
     --align=left
