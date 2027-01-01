@@ -938,7 +938,12 @@ class SettingsWindow(Gtk.Window):
         if sample.get("power_limit") is not None:
             power_sub = f"limit {sample.get('power_limit'):.0f} W"
         self.set_monitor_card("power", self.format_metric(sample.get("power"), 1, " W"), power_sub)
-        self.set_monitor_card("fan", self.format_metric(sample.get("fan"), 0, " %"), "GPU fan")
+        fan_rpm = sample.get("fan_rpm")
+        self.set_monitor_card(
+            "fan",
+            self.format_metric(sample.get("fan"), 0, " %"),
+            f"{fan_rpm:.0f} RPM" if fan_rpm is not None else "GPU fan",
+        )
         clock_sub = ""
         if sample.get("clock_memory") is not None:
             clock_sub = f"VRAM {sample.get('clock_memory'):.0f} MHz"
@@ -967,6 +972,12 @@ class SettingsWindow(Gtk.Window):
         for key, value in graph_values.items():
             if key in self.graph_cards:
                 self.graph_cards[key].add_sample(value)
+        if "fan" in self.graph_cards and fan_rpm is not None:
+            fan_pct = sample.get("fan")
+            if fan_pct is not None:
+                self.graph_cards["fan"].value_label.set_text(f"{fan_pct:.0f}% \u00b7 {fan_rpm:.0f} RPM")
+            else:
+                self.graph_cards["fan"].value_label.set_text(f"{fan_rpm:.0f} RPM")
 
         store = self.monitor_store
         if store is not None:
@@ -1009,7 +1020,7 @@ class SettingsWindow(Gtk.Window):
             f"VRAM: {self.format_metric(sample.get('vram_pct'), 0, '%')} ({self.format_metric(sample.get('vram_used_mib'), 0, ' MiB')} / {self.format_metric(sample.get('vram_total_mib'), 0, ' MiB')})",
             f"Temperature: {self.format_metric(sample.get('temp'), 0, ' \u00b0C')}",
             f"Power: {self.format_metric(sample.get('power'), 1, ' W')} / {self.format_metric(sample.get('power_limit'), 0, ' W')}",
-            f"Fan: {self.format_metric(sample.get('fan'), 0, ' %')}",
+            f"Fan: {self.format_metric(sample.get('fan'), 0, ' %')} ({self.format_metric(sample.get('fan_rpm'), 0, ' RPM')})",
             f"GPU clock: {self.format_metric(sample.get('clock_graphics'), 0, ' MHz')}",
             f"VRAM clock: {self.format_metric(sample.get('clock_memory'), 0, ' MHz')}",
             f"CPU usage: {self.format_metric(sample.get('cpu_usage'), 0, '%')}",

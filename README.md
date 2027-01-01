@@ -51,8 +51,8 @@ the optional always-on-top desktop overlay.
   (`--lang en|nl`).
 - **GPU Monitor** (task-manager style, in the settings app or `nvidia-overlay
   --monitor`): live cards and rolling graphs for GPU usage, VRAM usage,
-  temperature, power, **fan speed**, GPU clock, CPU and RAM, plus a GPU
-  process list (PID, type, process, GPU % and MEM %). Includes Pause/Resume,
+  temperature, power, **fan speed (percentage and RPM)**, GPU clock, CPU and
+  RAM, plus a GPU process list (PID, type, process, GPU % and MEM %). Includes Pause/Resume,
   Reset graphs and Copy stats buttons. Also available as the app menu entry
   **"NVIDIA-overlay monitor"**.
 - Only the NVIDIA GPU is shown (the Intel/AMD iGPU is filtered out).
@@ -249,10 +249,11 @@ window with a live HUD preview and four tabs:
     overlay and the in-game HUD);
   - **GPU name in HUD** (automatic, e.g. `RTX 4060`).
 - **GPU Monitor**:
-  - live summary cards for GPU usage, VRAM, temperature, power, fan speed,
-    GPU clock, CPU and RAM;
-  - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed,
-    GPU clock, CPU usage and RAM usage;
+  - live summary cards for GPU usage, VRAM, temperature, power, fan speed
+    (percentage and RPM), GPU clock, CPU and RAM;
+  - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed
+    (with percentage and RPM in the header), GPU clock, CPU usage and RAM
+    usage;
   - GPU process list with PID, type, process name, GPU % and MEM % (like a
     task manager for the GPU);
   - **Pause** / **Resume**, **Reset graphs** and **Copy stats** buttons.
@@ -354,7 +355,10 @@ nvidia-overlay --yes --lang nl --position bottom-left --metrics "fps,fps_1pct,gp
   (Vulkan layer or OpenGL preload) and shows real FPS.
 - **Desktop overlay (optional, off by default)**: `desktop-overlay.py`
   is a transparent, click-through XWayland window that stays above all
-  windows and shows the same statistics (FPS shows `N/A` outside a game). It
+  windows and shows the same statistics (FPS shows `N/A` outside a game).
+  On NVIDIA, the desktop overlay shows GPU fan speed as percentage and RPM
+  when RPM is available; the in-game MangoHud overlay itself reports fan
+  speed as a percentage only. It
   hides automatically while a MangoHud app runs and takes over when no game is
   active. Enable it in the GUI or with `DESKTOP_OVERLAY="1"`.
 - **Alt+R** toggles the in-game MangoHud overlays (and the desktop overlay if
@@ -484,7 +488,8 @@ nvidia-overlay/
   `install.sh --apply` in the background; the window stays open.
 - The GPU Monitor tab samples `nvidia-smi` (and reads `/proc` for CPU/RAM) once
   per second in a background thread, keeps 120 samples per graph and refreshes
-  the process list every two seconds with `nvidia-smi pmon`.
+  the process list every two seconds with `nvidia-smi pmon`. Fan RPM is read
+  with `nvidia-settings -t -q GPUCurrentFanSpeedRPM`.
 - `control=mangohud-%p` in the MangoHud config opens an abstract Unix socket
   per game. `toggle.sh` sends `:hud;` to it and sends `SIGUSR1` to the desktop
   overlay, so everything toggles at once. This also works in native Wayland

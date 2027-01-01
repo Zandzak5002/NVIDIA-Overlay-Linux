@@ -36,9 +36,10 @@ matches the installed wrapper path.
 
 ## GPU monitor
 
-The GPU Monitor reads statistics with `nvidia-smi` and reads CPU/RAM numbers
-from `/proc`. It does not change GPU settings, clocks, fan speeds or power
-limits and never requires root.
+The GPU Monitor reads statistics with `nvidia-smi`, reads fan RPM with
+`nvidia-settings -t -q GPUCurrentFanSpeedRPM` and reads CPU/RAM numbers from
+`/proc`. It does not change GPU settings, clocks, fan speeds or power limits
+and never requires root.
 
 ## Secrets and logs
 

@@ -1,5 +1,6 @@
 import glob
 import os
+import re
 import subprocess
 
 GPU_FIELDS = [
@@ -31,6 +32,18 @@ def to_float(value):
         return float(text)
     except ValueError:
         return None
+
+
+def query_fan_rpm():
+    lines = _run(["nvidia-settings", "-t", "-q", "GPUCurrentFanSpeedRPM"], timeout=1.5)
+    for line in lines:
+        match = re.search(r"([0-9]+(?:\.[0-9]+)?)", line)
+        if match:
+            try:
+                return float(match.group(1))
+            except ValueError:
+                pass
+    return None
 
 
 def query_gpu(pci=""):
@@ -70,6 +83,7 @@ def query_gpu(pci=""):
     data["clock_memory"] = to_float(parts[12])
     data["clock_max_graphics"] = to_float(parts[13])
     data["clock_max_memory"] = to_float(parts[14])
+    data["fan_rpm"] = query_fan_rpm()
     return data
 
 

@@ -11,8 +11,11 @@ All notable changes to this project are documented in this file.
 - Live HUD preview that updates while changing position, style, metrics,
   labels, color, font size and offsets.
 - GPU Monitor tab with task-manager style overview: summary cards and rolling
-  graphs for GPU usage, VRAM, temperature, power, fan speed, GPU clock, CPU
-  and RAM, plus a live GPU process list (PID, type, process, GPU %, MEM %).
+  graphs for GPU usage, VRAM, temperature, power, fan speed (percentage and
+  RPM), GPU clock, CPU and RAM, plus a live GPU process list (PID, type,
+  process, GPU %, MEM %).
+- Fan RPM next to fan percentage in the GPU Monitor and the optional desktop
+  overlay (via `nvidia-settings -t -q GPUCurrentFanSpeedRPM`).
 - Pause/Resume, Reset graphs and Copy stats buttons in the GPU Monitor.
 - Separate app menu entry "NVIDIA-overlay monitor" and `nvidia-overlay
   --monitor` / `nvidia-overlay --gui` shortcuts to open the graphical app.

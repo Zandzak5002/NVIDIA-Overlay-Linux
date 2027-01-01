@@ -221,6 +221,30 @@ class GpuSampler:
 
     def __init__(self, pci):
         self.pci = pci.strip() if pci else ""
+        self._fan_rpm = None
+        self._fan_rpm_time = 0.0
+
+    def fan_rpm(self):
+        now = time.time()
+        if now - self._fan_rpm_time < 5.0:
+            return self._fan_rpm
+        self._fan_rpm_time = now
+        try:
+            result = subprocess.run(
+                ["nvidia-settings", "-t", "-q", "GPUCurrentFanSpeedRPM"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+            )
+            if result.returncode == 0:
+                match = re.search(r"([0-9]+(?:\.[0-9]+)?)", result.stdout)
+                if match:
+                    self._fan_rpm = float(match.group(1))
+                    return self._fan_rpm
+        except (OSError, subprocess.SubprocessError):
+            pass
+        self._fan_rpm = None
+        return None
 
     def sample(self):
         cmd = ["nvidia-smi"]
@@ -247,6 +271,7 @@ class GpuSampler:
             "mem_clock": to_float(parts[3]),
             "power": to_float(parts[4]),
             "fan": to_float(parts[5]),
+            "fan_rpm": self.fan_rpm(),
             "vram_used": to_float(parts[6]),
             "vram_total": to_float(parts[7]),
         }
@@ -373,7 +398,19 @@ class DesktopOverlay:
         v["gpu_clock"] = fmt(g.get("clock"), 0, "MHz") if g else "N/A"
         v["gpu_mem_clock"] = fmt(g.get("mem_clock"), 0, "MHz") if g else "N/A"
         v["gpu_power"] = fmt(g.get("power"), 1, "W") if g else "N/A"
-        v["gpu_fan"] = fmt(g.get("fan"), 0, "%") if g else "N/A"
+        if g:
+            fan_pct = g.get("fan")
+            fan_rpm = g.get("fan_rpm")
+            if fan_pct is not None and fan_rpm is not None:
+                v["gpu_fan"] = f"{fan_pct:.0f}% {fan_rpm:.0f}RPM"
+            elif fan_pct is not None:
+                v["gpu_fan"] = f"{fan_pct:.0f}%"
+            elif fan_rpm is not None:
+                v["gpu_fan"] = f"{fan_rpm:.0f}RPM"
+            else:
+                v["gpu_fan"] = "N/A"
+        else:
+            v["gpu_fan"] = "N/A"
         v["vram"] = fmt(g.get("vram_used") / 1024.0, 1, "GiB") if g and g.get("vram_used") is not None else "N/A"
         v["cpu_usage"] = fmt(self.cpu.usage_percent(), 0, "%")
         v["cpu_temp"] = fmt(self.cpu.temp_c(), 0, "°C")
