@@ -28,6 +28,7 @@ Without options, an interactive wizard asks for language, position and statistic
 
 Actions:
   --reconfigure, -c     Run the wizard again (language, position + statistics)
+  --installer-gui       Open the graphical installer wizard
   --gui                 Open the graphical settings app
   --monitor             Open the graphical settings app on the GPU monitor tab
   --mini                Open the compact always-on-top mini monitor
@@ -138,6 +139,7 @@ while [ $# -gt 0 ]; do
     --steam) MODE="steam" ;;
     --steam-apply) MODE="steam_apply" ;;
     --steam-revert) MODE="steam_revert" ;;
+    --installer-gui|--gui-installer) MODE="installer_gui" ;;
     --gui) MODE="gui" ;;
     --monitor) MODE="monitor" ;;
     --mini) MODE="mini" ;;
@@ -225,6 +227,7 @@ TOGGLE_SH="$INSTALL_DIR/toggle.sh"
 MC_WRAPPER="$INSTALL_DIR/minecraft-wrapper.sh"
 CONFIGURE_SH="$INSTALL_DIR/configure.sh"
 SETTINGS_GUI="$INSTALL_DIR/settings-gui.sh"
+INSTALLER_GUI="$INSTALL_DIR/installer-gui.sh"
 OVERLAY_PY="$INSTALL_DIR/desktop-overlay.py"
 DESKTOP_LAUNCHER="$INSTALL_DIR/start-desktop-overlay.sh"
 INSTALLED_APP="$INSTALL_DIR/app"
@@ -232,6 +235,7 @@ INSTALLED_INSTALLER="$INSTALLED_APP/install.sh"
 SETTINGS_DESKTOP="$DATA_HOME/applications/nvidia-overlay-settings.desktop"
 SETTINGS_MONITOR_DESKTOP="$DATA_HOME/applications/nvidia-overlay-monitor.desktop"
 SETTINGS_MINI_DESKTOP="$DATA_HOME/applications/nvidia-overlay-mini.desktop"
+SETTINGS_INSTALLER_DESKTOP="$DATA_HOME/applications/nvidia-overlay-installer.desktop"
 AUTOSTART_DESKTOP="$CONFIG_HOME/autostart/nvidia-overlay-desktop.desktop"
 COMPLETION_FILE="$DATA_HOME/bash-completion/completions/nvidia-overlay"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/nvidia-overlay.svg"
@@ -273,7 +277,7 @@ install_script_files() {
   if [ "$SCRIPT_DIR" != "$INSTALLED_APP" ]; then
     rm -rf "$INSTALLED_APP"
     mkdir -p "$INSTALLED_APP"
-    cp -a "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/lib" "$SCRIPT_DIR/templates" "$SCRIPT_DIR/README.md" "$INSTALLED_APP/" \
+    cp -a "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/installer-gui.sh" "$SCRIPT_DIR/lib" "$SCRIPT_DIR/templates" "$SCRIPT_DIR/README.md" "$INSTALLED_APP/" \
       || die "Could not copy the installer to $INSTALLED_APP."
     cp -a "$SCRIPT_DIR/flake.nix" "$INSTALLED_APP/" 2>/dev/null || true
     cp -a "$SCRIPT_DIR/flake.lock" "$INSTALLED_APP/" 2>/dev/null || true
@@ -299,6 +303,18 @@ install_script_files() {
   cp -a "$TEMPLATES_DIR/gpu_monitor.py" "$INSTALL_DIR/gpu_monitor.py.tmp.$$" \
     && chmod 644 "$INSTALL_DIR/gpu_monitor.py.tmp.$$" && mv "$INSTALL_DIR/gpu_monitor.py.tmp.$$" "$INSTALL_DIR/gpu_monitor.py" \
     || die "Could not write $INSTALL_DIR/gpu_monitor.py."
+  cp -a "$TEMPLATES_DIR/installer-gui.py" "$INSTALL_DIR/installer-gui.py.tmp.$$" \
+    && chmod 644 "$INSTALL_DIR/installer-gui.py.tmp.$$" && mv "$INSTALL_DIR/installer-gui.py.tmp.$$" "$INSTALL_DIR/installer-gui.py" \
+    || die "Could not write $INSTALL_DIR/installer-gui.py."
+  if [ -f "$SCRIPT_DIR/installer-gui.sh" ]; then
+    cp -a "$SCRIPT_DIR/installer-gui.sh" "$INSTALLER_GUI.tmp.$$" \
+      && chmod 755 "$INSTALLER_GUI.tmp.$$" && mv "$INSTALLER_GUI.tmp.$$" "$INSTALLER_GUI" \
+      || die "Could not write $INSTALLER_GUI."
+  elif [ -f "$TEMPLATES_DIR/installer-gui.sh" ]; then
+    cp -a "$TEMPLATES_DIR/installer-gui.sh" "$INSTALLER_GUI.tmp.$$" \
+      && chmod 755 "$INSTALLER_GUI.tmp.$$" && mv "$INSTALLER_GUI.tmp.$$" "$INSTALLER_GUI" \
+      || die "Could not write $INSTALLER_GUI."
+  fi
 
   mkdir -p "$BIN_DIR"
   tmp="$BIN_WRAPPER.tmp.$$"
@@ -344,6 +360,11 @@ install_script_files() {
     && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_MINI_DESKTOP" \
     || die "Could not write $SETTINGS_MINI_DESKTOP."
 
+  tmp="$SETTINGS_INSTALLER_DESKTOP.tmp.$$"
+  render_template "$TEMPLATES_DIR/installer.desktop.in" INSTALLER_GUI > "$tmp" \
+    && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_INSTALLER_DESKTOP" \
+    || die "Could not write $SETTINGS_INSTALLER_DESKTOP."
+
   if have kbuildsycoca6; then
     kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
   fi
@@ -359,6 +380,7 @@ install_script_files() {
   ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay settings)"
   ok "GPU monitor installed: $SETTINGS_MONITOR_DESKTOP (app menu: NVIDIA-overlay monitor)"
   ok "Mini monitor installed: $SETTINGS_MINI_DESKTOP (app menu: NVIDIA-overlay mini monitor)"
+  ok "Graphical installer installed: $INSTALLER_GUI (app menu: NVIDIA-overlay installer)"
 }
 
 summary_metrics() {
@@ -457,6 +479,11 @@ show_status() {
   else
     warn "Mini monitor entry missing (run: $SCRIPT_DIR/install.sh --apply)"
   fi
+  if [ -x "$INSTALLER_GUI" ] && [ -f "$SETTINGS_INSTALLER_DESKTOP" ]; then
+    ok "Graphical installer present (app menu: NVIDIA-overlay installer)"
+  else
+    warn "Graphical installer missing (run: $SCRIPT_DIR/install.sh --apply)"
+  fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then ok "Icons present: $ICON_FILE, $ICON_PNG_FILE"; else warn "Icon missing"; fi
   if [ -x "$BIN_WRAPPER" ]; then ok "Command present: $BIN_WRAPPER"; else warn "Command missing: $BIN_WRAPPER"; fi
   if [ -x "$BIN_RUN" ]; then ok "Launcher wrapper present: $BIN_RUN"; else warn "Launcher wrapper missing: $BIN_RUN"; fi
@@ -553,7 +580,7 @@ do_uninstall() {
   fi
 
   rm -rf "$INSTALL_DIR"
-  rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$SETTINGS_MINI_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE" "$COMPLETION_FILE"
+  rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$SETTINGS_MINI_DESKTOP" "$SETTINGS_INSTALLER_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE" "$COMPLETION_FILE"
   if [ -f "$BIN_WRAPPER" ] && grep -q "$INSTALLED_APP" "$BIN_WRAPPER" 2>/dev/null; then
     rm -f "$BIN_WRAPPER"
   fi
@@ -677,6 +704,15 @@ show_status_json() {
 if [ "$MODE" = "version" ]; then
   printf 'nvidia-overlay %s\n' "$VERSION"
   exit 0
+fi
+
+if [ "$MODE" = "installer_gui" ]; then
+  for gui in "$SCRIPT_DIR/installer-gui.sh" "$INSTALLER_GUI"; do
+    if [ -x "$gui" ]; then
+      exec "$gui"
+    fi
+  done
+  die "installer-gui.sh was not found; run this from the repository checkout."
 fi
 
 if [ "$MODE" = "test" ]; then

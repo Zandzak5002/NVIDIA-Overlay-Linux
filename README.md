@@ -18,6 +18,8 @@ are detected automatically).
 
 ## Screenshots
 
+![Installer wizard](docs/installer-gui.png)
+
 ![Settings window](docs/settings-gui.png)
 
 ![GPU monitor](docs/gpu-monitor.png)
@@ -64,6 +66,11 @@ the optional always-on-top desktop overlay.
   MiB). Includes Pause/Resume, Reset graphs, Copy stats, Export CSV, a
   configurable refresh interval and separate fan RPM / VRAM clock graphs.
   Also available as the app menu entry **"NVIDIA-overlay monitor"**.
+- **Graphical installer wizard**: `./installer-gui.sh` or `./install.sh
+  --installer-gui` (also in the app menu as **"NVIDIA-overlay installer"**)
+  walks through language, GPU detection, layout, statistics, appearance and a
+  review page, then runs the installer with a live log and offers shortcuts to
+  the settings app and GPU monitor. No terminal input required.
 - **Mini monitor**: compact always-on-top window with GPU usage, temperature,
   fan %/RPM, power, VRAM, clock, CPU and RAM plus two mini graphs. Open it from
   the app menu entry **"NVIDIA-overlay mini monitor"** or with `nvidia-overlay
@@ -80,7 +87,7 @@ the optional always-on-top desktop overlay.
   `--export FILE` / `--import FILE`, plus controls in the settings app.
 - **Launcher wrapper**: `nvidia-overlay-run` for Steam, PrismLauncher,
   ATLauncher, Lutris, Heroic and other launchers.
-- Installs a `nvidia-overlay` command in `~/.local/bin`, with `--status`,
+- Installs a `nvidia-overlay` command in `~/.local/bin`, with `--installer-gui`, `--status`,
   `--status --json`, `--apply`, `--doctor`, `--test`, `--reconfigure`,
   `--version`, `--toggle`, `--reset`, `--profile`, `--export`, `--import`,
   `--steam*`, `--gui`, `--monitor`, `--mini` and `--uninstall`, plus bash
@@ -134,7 +141,19 @@ cd nvidia-overlay
 
 Or clone the git repository and run `./install.sh` from the checkout.
 
-Run it as a **normal user** (not with sudo). The installer asks:
+Prefer a graphical installer? Run:
+
+```bash
+./installer-gui.sh
+./install.sh --installer-gui
+```
+
+The wizard detects your GPU, lets you pick language, layout, statistics and
+appearance, shows a summary and then installs everything while streaming the
+installer log in the window. The runtime is bootstrapped through nix profile
+if it is not installed yet.
+
+Run it as a **normal user** (not with sudo). The terminal installer asks:
 
 - **Language / Taal** (English or Nederlands);
 - **Where should the HUD be placed?** (top-left, top-right, bottom-left,
@@ -160,8 +179,9 @@ The installer then:
   - **GNOME**: as a custom shortcut via `gsettings`;
 - configures Modrinth App (if present) so Minecraft launches through the
   correct wrapper;
-- installs the settings app, icons, the `~/.local/bin/nvidia-overlay` command
-  and the generic `~/.local/bin/nvidia-overlay-run` launcher wrapper.
+- installs the settings app, the graphical installer, icons, the
+  `~/.local/bin/nvidia-overlay` command and the generic
+  `~/.local/bin/nvidia-overlay-run` launcher wrapper.
 
 **Log out and back in once** (or reboot) so `MANGOHUD=1` and the updated
 `PATH` are active for your whole session. In the current session they
@@ -455,6 +475,7 @@ nvidia-overlay --yes --position top-right --preset minimal
 nvidia-overlay --yes --preset fps --separators 0
 nvidia-overlay --yes --style nvidia --background-alpha 55 --round-corners 6 --show-labels 1
 nvidia-overlay --test
+nvidia-overlay --installer-gui
 nvidia-overlay --gui
 nvidia-overlay --monitor
 nvidia-overlay --mini
@@ -559,9 +580,10 @@ directory and tests config generation, re-apply without backups, all CLI
 setting options, profiles, export/import, reset, doctor output, Steam config
 handling (including reverting launch options on uninstall), the settings
 model and uninstall.
-`tests/run-gui-tests.sh` opens the GTK window (using `xvfb-run` when no
-display is available) and checks the settings UI, profiles, language switch,
-appearance controls, GPU monitor sampling and CSV export.
+`tests/run-gui-tests.sh` opens the GTK windows (using `xvfb-run` when no
+display is available) and checks the settings UI, installer wizard, profiles,
+language switch, appearance controls, GPU monitor sampling, mini monitor and
+CSV export.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and
 [SECURITY.md](SECURITY.md).
@@ -582,6 +604,7 @@ as shown in "Quick start without cloning".
 ```
 nvidia-overlay/
 ├── install.sh
+├── installer-gui.sh
 ├── nixos-module.nix
 ├── home-manager-module.nix
 ├── flake.nix, flake.lock
@@ -608,12 +631,14 @@ nvidia-overlay/
 │   ├── configure.sh.in
 │   ├── settings-gui.sh
 │   ├── settings-gui.py
+│   ├── installer-gui.py
 │   ├── settings_gui_model.py
 │   ├── gpu_monitor.py
 │   ├── steam_config.py
 │   ├── settings.desktop.in
 │   ├── monitor.desktop.in
 │   ├── mini.desktop.in
+│   ├── installer.desktop.in
 │   ├── nvidia-overlay-cli.sh.in
 │   ├── run-wrapper.sh.in
 │   ├── nvidia-overlay.svg
@@ -625,6 +650,7 @@ nvidia-overlay/
 │   ├── run-gui-tests.sh
 │   └── gui-tests.py
 ├── docs/
+│   ├── installer-gui.png
 │   ├── settings-gui.png
 │   ├── gpu-monitor.png
 │   ├── mini-monitor.png

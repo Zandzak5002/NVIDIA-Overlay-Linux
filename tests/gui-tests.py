@@ -115,3 +115,23 @@ def mini_check():
 
 GLib.timeout_add(500, mini_check)
 Gtk.main()
+
+installer_spec = importlib.util.spec_from_file_location("installer_gui", os.path.join(TEMPLATES, "installer-gui.py"))
+installer_mod = importlib.util.module_from_spec(installer_spec)
+installer_spec.loader.exec_module(installer_mod)
+installer = installer_mod.InstallerWindow()
+installer.show_all()
+assert installer.get_title() == "NVIDIA-overlay installer"
+assert len(installer.page_widgets) == 5
+installer.language_combo.set_active_id("nl")
+assert installer.header_title.get_text() == "NVIDIA-overlay installeren"
+installer.language_combo.set_active_id("en")
+assert installer.header_title.get_text() == "Install NVIDIA-overlay"
+installer.select_combo(installer.style_combo, "nvidia", [("clean", None), ("nvidia", None)])
+installer.show_page(4)
+assert installer.summary_label.get_text().strip()
+args = installer.build_install_args(installer.current_settings())
+assert "--yes" in args and "--style" in args and "--background-alpha" in args
+assert installer_mod.find_installer().endswith("install.sh")
+installer.destroy()
+print("Installer GUI tests ok", flush=True)

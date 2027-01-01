@@ -173,6 +173,11 @@ run_doctor() {
   else
     doctor_warn "Bash completion missing (run install.sh --apply)"
   fi
+  if [ -x "$INSTALLER_GUI" ] && [ -f "$SETTINGS_INSTALLER_DESKTOP" ]; then
+    doctor_ok "Graphical installer installed"
+  else
+    doctor_warn "Graphical installer missing (run install.sh --apply)"
+  fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then
     doctor_ok "Icons installed (SVG + PNG)"
   else

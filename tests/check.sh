@@ -20,11 +20,11 @@ if [ -z "$PY" ]; then
 fi
 
 if [ -n "$PY" ]; then
-  "$PY" -m py_compile templates/settings_gui_model.py templates/settings-gui.py templates/gpu_monitor.py templates/desktop-overlay.py templates/steam_config.py tests/gui-tests.py
+  "$PY" -m py_compile templates/settings_gui_model.py templates/settings-gui.py templates/installer-gui.py templates/gpu_monitor.py templates/desktop-overlay.py templates/steam_config.py tests/gui-tests.py
   rm -rf templates/__pycache__ tests/__pycache__
 fi
 
-SC_FILES=(install.sh lib/*.sh templates/settings-gui.sh templates/completion.bash templates/configure.sh.in templates/toggle.sh.in templates/minecraft-wrapper.sh.in templates/start-desktop-overlay.sh.in templates/nvidia-overlay-cli.sh.in templates/run-wrapper.sh.in tests/*.sh)
+SC_FILES=(install.sh installer-gui.sh lib/*.sh templates/settings-gui.sh templates/completion.bash templates/configure.sh.in templates/toggle.sh.in templates/minecraft-wrapper.sh.in templates/start-desktop-overlay.sh.in templates/nvidia-overlay-cli.sh.in templates/run-wrapper.sh.in tests/*.sh)
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -s bash -x -S warning -e SC1090,SC2034 "${SC_FILES[@]}"
 elif command -v nix >/dev/null 2>&1; then

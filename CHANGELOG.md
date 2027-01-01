@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Graphical installer wizard (`installer-gui.py`, `installer-gui.sh`,
+  `nvidia-overlay --installer-gui` and app menu entry "NVIDIA-overlay
+  installer") with language, GPU detection, layout, statistics, appearance,
+  summary, live install log, progress status and buttons to open settings or
+  the GPU monitor after installation.
 - Appearance options in the GUI, `settings.conf`, MangoHud config and desktop
   overlay: background color, background opacity (0-100), text color, corner
   radius (0-20) and text outline thickness (0-5). Optional GPU PCI address
