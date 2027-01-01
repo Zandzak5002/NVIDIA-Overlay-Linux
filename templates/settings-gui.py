@@ -1652,9 +1652,14 @@ class SettingsWindow(Gtk.Window):
         self.update_preview()
 
     def on_style_changed(self, combo):
+        if self.updating:
+            return
         style = self.active_id(self.style_combo)
+        GLib.idle_add(self.apply_style_change, style)
+
+    def apply_style_change(self, style):
         previous = getattr(self, "previous_style", style)
-        if not self.updating and previous != style:
+        if previous != style:
             alpha = int(self.bg_alpha_spin.get_value())
             if previous == "clean" and style == "nvidia" and alpha == 0:
                 self.bg_alpha_spin.set_value(55)
@@ -1663,28 +1668,37 @@ class SettingsWindow(Gtk.Window):
         self.previous_style = style
         self.color_button.set_sensitive(style == "nvidia")
         self.update_preview()
+        return False
 
     def on_preset_changed(self, combo):
         if self.updating:
             return
         preset = self.active_id(self.preset_combo)
         if preset in model.PRESETS:
-            wanted = set(model.PRESETS[preset])
-            self.updating = True
-            for metric, check in self.metric_checks.items():
-                check.set_active(metric in wanted)
-            self.updating = False
+            GLib.idle_add(self.apply_preset_change, preset)
+
+    def apply_preset_change(self, preset):
+        wanted = set(model.PRESETS.get(preset, ()))
+        self.updating = True
+        for metric, check in self.metric_checks.items():
+            check.set_active(metric in wanted)
+        self.updating = False
         self.update_preview()
+        return False
 
     def on_metric_toggled(self, check, metric):
         if self.updating:
             return
+        GLib.idle_add(self.apply_metric_change)
+
+    def apply_metric_change(self):
         metrics = self.current_metrics()
         preset = model.preset_for_metrics(metrics) if metrics else "custom"
         self.updating = True
         self.preset_combo.set_active_id(preset)
         self.updating = False
         self.update_preview()
+        return False
 
     def on_labels_changed(self, check):
         self.separators_check.set_sensitive(not check.get_active())
@@ -1697,8 +1711,15 @@ class SettingsWindow(Gtk.Window):
         if language == self.language:
             return
         self.language = language
+        GLib.idle_add(self.apply_language_change)
+
+    def apply_language_change(self):
+        was_updating = self.updating
+        self.updating = True
         self.retranslate()
+        self.updating = was_updating
         self.update_preview()
+        return False
 
     def on_color_set(self, button):
         self.update_preview()

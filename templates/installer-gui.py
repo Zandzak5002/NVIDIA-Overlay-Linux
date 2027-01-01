@@ -770,37 +770,54 @@ class InstallerWindow(Gtk.Window):
         if language == self.language:
             return
         self.language = language
+        GLib.idle_add(self.apply_language_change)
+
+    def apply_language_change(self):
+        was_updating = self.updating
         self.updating = True
         self.retranslate()
-        self.updating = False
+        self.updating = was_updating
         if self.current_page == 4 and self.install_state == "idle":
             self.update_summary()
+        return False
 
     def on_style_changed(self, combo):
         if self.updating:
             return
         style = self.active_id(self.style_combo)
+        GLib.idle_add(self.apply_style_change, style)
+
+    def apply_style_change(self, style):
         self.color_button.set_sensitive(style == "nvidia")
+        return False
 
     def on_preset_changed(self, combo):
         if self.updating:
             return
         preset = self.active_id(self.preset_combo)
         if preset in model.PRESETS:
-            wanted = set(model.PRESETS[preset])
-            self.updating = True
-            for metric, check in self.metric_checks.items():
-                check.set_active(metric in wanted)
-            self.updating = False
+            GLib.idle_add(self.apply_preset_change, preset)
+
+    def apply_preset_change(self, preset):
+        wanted = set(model.PRESETS.get(preset, ()))
+        self.updating = True
+        for metric, check in self.metric_checks.items():
+            check.set_active(metric in wanted)
+        self.updating = False
+        return False
 
     def on_metric_toggled(self, check, metric):
         if self.updating:
             return
+        GLib.idle_add(self.apply_metric_change)
+
+    def apply_metric_change(self):
         metrics = [name for name in model.ALL_METRICS if self.metric_checks[name].get_active()]
         preset = model.preset_for_metrics(metrics) if metrics else "custom"
         self.updating = True
         self.select_combo(self.preset_combo, preset, [(name, None) for name in model.PRESET_ORDER])
         self.updating = False
+        return False
 
     def on_labels_changed(self, check):
         self.separators_check.set_sensitive(not check.get_active())

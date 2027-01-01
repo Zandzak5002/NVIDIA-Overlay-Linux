@@ -23,6 +23,12 @@ profile_settings = model.default_settings()
 profile_settings.update({"POSITION": "bottom-left", "STYLE": "nvidia", "METRICS": "fps gpu_usage gpu_temp gpu_fan"})
 model.save_settings(os.path.join(CONFIG_HOME, "nvidia-overlay", "profiles", "gaming.conf"), profile_settings)
 
+def pump():
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+
+
 Gtk.init([])
 window = mod.SettingsWindow()
 window.show_all()
@@ -34,8 +40,10 @@ window.on_load_profile(None)
 assert window.active_id(window.position_combo) == "bottom-left"
 assert window.active_id(window.style_combo) == "nvidia"
 window.style_combo.set_active_id("clean")
+pump()
 assert int(window.bg_alpha_spin.get_value()) == 0
 window.style_combo.set_active_id("nvidia")
+pump()
 assert int(window.bg_alpha_spin.get_value()) == 55
 window.bg_alpha_spin.set_value(42)
 window.round_spin.set_value(12)
@@ -51,11 +59,13 @@ window.gpu_pci_entry.set_text("0000:01:00.0")
 assert window.current_settings()["GPU_PCI"] == "0000:01:00.0"
 
 window.language_combo.set_active_id("nl")
+pump()
 assert window.get_title() == "NVIDIA-overlay instellingen"
 assert window.profile_save_button.get_label() == "Opslaan als..."
 assert window.monitor_export_button.get_label() == "CSV exporteren"
 assert window.notebook.get_tab_label_text(window.tabs["monitor"]) == "GPU-monitor"
 window.language_combo.set_active_id("en")
+pump()
 assert window.get_title() == "NVIDIA-overlay settings"
 
 window.start_monitor()
@@ -124,10 +134,13 @@ installer.show_all()
 assert installer.get_title() == "NVIDIA-overlay installer"
 assert len(installer.page_widgets) == 5
 installer.language_combo.set_active_id("nl")
+pump()
 assert installer.header_title.get_text() == "NVIDIA-overlay installeren"
 installer.language_combo.set_active_id("en")
+pump()
 assert installer.header_title.get_text() == "Install NVIDIA-overlay"
 installer.select_combo(installer.style_combo, "nvidia", [("clean", None), ("nvidia", None)])
+pump()
 installer.show_page(4)
 assert installer.summary_label.get_text().strip()
 args = installer.build_install_args(installer.current_settings())
