@@ -20,7 +20,7 @@ if [ -z "$PY" ]; then
 fi
 
 if [ -n "$PY" ]; then
-  "$PY" -m py_compile templates/settings_gui_model.py templates/settings-gui.py templates/installer-gui.py templates/gpu_monitor.py templates/desktop-overlay.py templates/steam_config.py tests/gui-tests.py
+  "$PY" -m py_compile templates/settings_gui_model.py templates/settings-gui.py templates/installer-gui.py templates/gpu_monitor.py templates/dropdown.py templates/desktop-overlay.py templates/steam_config.py tests/gui-tests.py
   rm -rf templates/__pycache__ tests/__pycache__
 fi
 

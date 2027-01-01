@@ -634,6 +634,7 @@ nvidia-overlay/
 │   ├── installer-gui.py
 │   ├── settings_gui_model.py
 │   ├── gpu_monitor.py
+│   ├── dropdown.py
 │   ├── steam_config.py
 │   ├── settings.desktop.in
 │   ├── monitor.desktop.in

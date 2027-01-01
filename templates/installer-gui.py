@@ -27,6 +27,7 @@ if SCRIPT_DIR not in sys.path:
 
 import gpu_monitor
 import settings_gui_model as model
+from dropdown import Dropdown
 
 ICON_CANDIDATES = [
     os.path.join(SCRIPT_DIR, "nvidia-overlay.png"),
@@ -443,7 +444,7 @@ class InstallerWindow(Gtk.Window):
 
         lang_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         lang_row.pack_start(self.make_label("language"), False, False, 0)
-        self.language_combo = Gtk.ComboBoxText()
+        self.language_combo = Dropdown()
         self.language_combo.connect("changed", self.on_language_changed)
         lang_row.pack_start(self.language_combo, False, False, 0)
         box.pack_start(lang_row, False, False, 0)
@@ -474,7 +475,7 @@ class InstallerWindow(Gtk.Window):
         row = 0
         for key in ("position", "screen", "style", "preset"):
             grid.attach(self.make_label(key), 0, row, 1, 1)
-            combo = Gtk.ComboBoxText()
+            combo = Dropdown()
             if key == "position":
                 self.position_combo = combo
                 combo.connect("changed", self.on_simple_changed)

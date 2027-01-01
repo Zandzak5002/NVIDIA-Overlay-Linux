@@ -27,6 +27,7 @@ if SCRIPT_DIR not in sys.path:
 
 import gpu_monitor
 import settings_gui_model as model
+from dropdown import Dropdown
 
 CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 CONFIG_DIR = os.path.join(CONFIG_HOME, "nvidia-overlay")
@@ -748,38 +749,38 @@ class SettingsWindow(Gtk.Window):
 
         row = 0
         grid.attach(self.make_label("position"), 0, row, 1, 1)
-        self.position_combo = Gtk.ComboBoxText()
+        self.position_combo = Dropdown()
         self.position_combo.connect("changed", self.on_position_changed)
         grid.attach(self.position_combo, 1, row, 1, 1)
         row += 1
 
         grid.attach(self.make_label("monitor"), 0, row, 1, 1)
-        self.monitor_combo = Gtk.ComboBoxText()
+        self.monitor_combo = Dropdown()
         self.monitor_combo.connect("changed", self.on_simple_changed)
         grid.attach(self.monitor_combo, 1, row, 1, 1)
         row += 1
 
         grid.attach(self.make_label("style"), 0, row, 1, 1)
-        self.style_combo = Gtk.ComboBoxText()
+        self.style_combo = Dropdown()
         self.style_combo.connect("changed", self.on_style_changed)
         grid.attach(self.style_combo, 1, row, 1, 1)
         row += 1
 
         grid.attach(self.make_label("preset"), 0, row, 1, 1)
-        self.preset_combo = Gtk.ComboBoxText()
+        self.preset_combo = Dropdown()
         self.preset_combo.connect("changed", self.on_preset_changed)
         grid.attach(self.preset_combo, 1, row, 1, 1)
         row += 1
 
         grid.attach(self.make_label("language"), 0, row, 1, 1)
-        self.language_combo = Gtk.ComboBoxText()
+        self.language_combo = Dropdown()
         self.language_combo.connect("changed", self.on_language_changed)
         grid.attach(self.language_combo, 1, row, 1, 1)
         row += 1
 
         grid.attach(self.make_label("profile"), 0, row, 1, 1)
         profile_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.profile_combo = Gtk.ComboBoxText()
+        self.profile_combo = Dropdown()
         profile_box.pack_start(self.profile_combo, True, True, 0)
         self.profile_load_button = Gtk.Button()
         self.profile_load_button.connect("clicked", self.on_load_profile)

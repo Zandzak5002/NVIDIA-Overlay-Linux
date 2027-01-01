@@ -303,6 +303,9 @@ install_script_files() {
   cp -a "$TEMPLATES_DIR/gpu_monitor.py" "$INSTALL_DIR/gpu_monitor.py.tmp.$$" \
     && chmod 644 "$INSTALL_DIR/gpu_monitor.py.tmp.$$" && mv "$INSTALL_DIR/gpu_monitor.py.tmp.$$" "$INSTALL_DIR/gpu_monitor.py" \
     || die "Could not write $INSTALL_DIR/gpu_monitor.py."
+  cp -a "$TEMPLATES_DIR/dropdown.py" "$INSTALL_DIR/dropdown.py.tmp.$$" \
+    && chmod 644 "$INSTALL_DIR/dropdown.py.tmp.$$" && mv "$INSTALL_DIR/dropdown.py.tmp.$$" "$INSTALL_DIR/dropdown.py" \
+    || die "Could not write $INSTALL_DIR/dropdown.py."
   cp -a "$TEMPLATES_DIR/installer-gui.py" "$INSTALL_DIR/installer-gui.py.tmp.$$" \
     && chmod 644 "$INSTALL_DIR/installer-gui.py.tmp.$$" && mv "$INSTALL_DIR/installer-gui.py.tmp.$$" "$INSTALL_DIR/installer-gui.py" \
     || die "Could not write $INSTALL_DIR/installer-gui.py."

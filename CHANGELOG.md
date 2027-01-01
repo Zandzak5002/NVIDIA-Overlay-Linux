@@ -106,6 +106,12 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Replaced GTK3 `GtkComboBoxText` dropdowns with custom `MenuButton` +
+  `Popover` dropdowns (`dropdown.py`) in the installer wizard and settings
+  app so popups no longer close immediately (for example on touch input or
+  right after a selection).
+- Dropdown callbacks are deferred to idle so changing language, style, preset
+  or statistics never interferes with the popup lifecycle.
 - Desktop overlay respects `SHOW_LABELS=0` and `SHOW_SEPARATORS=0`.
 - Uninstall removes the installed command, icons, desktop entry and
   generated MangoHud configuration (without touching a custom config).
