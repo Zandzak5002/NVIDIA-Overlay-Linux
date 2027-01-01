@@ -34,6 +34,12 @@ no copies are written to disk. The wrapper hook is updated in place with a
 single SQL `UPDATE` statement. Uninstalling clears the hook when it still
 matches the installed wrapper path.
 
+## GPU monitor
+
+The GPU Monitor reads statistics with `nvidia-smi` and reads CPU/RAM numbers
+from `/proc`. It does not change GPU settings, clocks, fan speeds or power
+limits and never requires root.
+
 ## Secrets and logs
 
 The graphical settings app writes installer output to

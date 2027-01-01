@@ -27,6 +27,8 @@ Without options, an interactive wizard asks for language, position and statistic
 
 Actions:
   --reconfigure, -c     Run the wizard again (language, position + statistics)
+  --gui                 Open the graphical settings app
+  --monitor             Open the graphical settings app on the GPU monitor tab
   --apply               Apply ~/.config/nvidia-overlay/settings.conf without questions
   --status              Show current GPU, settings, HUD and shortcut
   --doctor              Run a full diagnostic of the installation
@@ -85,6 +87,8 @@ while [ $# -gt 0 ]; do
     --status) MODE="status" ;;
     --doctor) MODE="doctor" ;;
     --steam) MODE="steam" ;;
+    --gui) MODE="gui" ;;
+    --monitor) MODE="monitor" ;;
     --lang) [ $# -ge 2 ] || die "--lang requires a value"; CLI_LANGUAGE="$2"; shift ;;
     --lang=*) CLI_LANGUAGE="${1#*=}" ;;
     --separators) [ $# -ge 2 ] || die "--separators requires a value"; CLI_SEPARATORS="$2"; shift ;;
@@ -130,6 +134,7 @@ DESKTOP_LAUNCHER="$INSTALL_DIR/start-desktop-overlay.sh"
 INSTALLED_APP="$INSTALL_DIR/app"
 INSTALLED_INSTALLER="$INSTALLED_APP/install.sh"
 SETTINGS_DESKTOP="$DATA_HOME/applications/nvidia-overlay-settings.desktop"
+SETTINGS_MONITOR_DESKTOP="$DATA_HOME/applications/nvidia-overlay-monitor.desktop"
 AUTOSTART_DESKTOP="$CONFIG_HOME/autostart/nvidia-overlay-desktop.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 ICON_PNG_FILE="$DATA_HOME/icons/hicolor/128x128/apps/nvidia-overlay.png"
@@ -192,6 +197,9 @@ install_script_files() {
   cp -a "$TEMPLATES_DIR/settings_gui_model.py" "$INSTALL_DIR/settings_gui_model.py.tmp.$$" \
     && chmod 644 "$INSTALL_DIR/settings_gui_model.py.tmp.$$" && mv "$INSTALL_DIR/settings_gui_model.py.tmp.$$" "$INSTALL_DIR/settings_gui_model.py" \
     || die "Could not write $INSTALL_DIR/settings_gui_model.py."
+  cp -a "$TEMPLATES_DIR/gpu_monitor.py" "$INSTALL_DIR/gpu_monitor.py.tmp.$$" \
+    && chmod 644 "$INSTALL_DIR/gpu_monitor.py.tmp.$$" && mv "$INSTALL_DIR/gpu_monitor.py.tmp.$$" "$INSTALL_DIR/gpu_monitor.py" \
+    || die "Could not write $INSTALL_DIR/gpu_monitor.py."
 
   mkdir -p "$BIN_DIR"
   tmp="$BIN_WRAPPER.tmp.$$"
@@ -217,6 +225,11 @@ install_script_files() {
     && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_DESKTOP" \
     || die "Could not write $SETTINGS_DESKTOP."
 
+  tmp="$SETTINGS_MONITOR_DESKTOP.tmp.$$"
+  render_template "$TEMPLATES_DIR/monitor.desktop.in" SETTINGS_GUI > "$tmp" \
+    && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_MONITOR_DESKTOP" \
+    || die "Could not write $SETTINGS_MONITOR_DESKTOP."
+
   if have kbuildsycoca6; then
     kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
   fi
@@ -228,6 +241,7 @@ install_script_files() {
   ok "Icon (PNG) installed: $ICON_PNG_FILE"
   ok "Command installed: $BIN_WRAPPER"
   ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay settings)"
+  ok "GPU monitor installed: $SETTINGS_MONITOR_DESKTOP (app menu: NVIDIA-overlay monitor)"
 }
 
 summary_metrics() {
@@ -315,6 +329,11 @@ show_status() {
     ok "Graphical settings present (app menu: NVIDIA-overlay settings)"
   else
     warn "Graphical settings missing (run: $SCRIPT_DIR/install.sh --apply)"
+  fi
+  if [ -f "$SETTINGS_MONITOR_DESKTOP" ]; then
+    ok "GPU monitor entry present (app menu: NVIDIA-overlay monitor)"
+  else
+    warn "GPU monitor entry missing (run: $SCRIPT_DIR/install.sh --apply)"
   fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then ok "Icons present: $ICON_FILE, $ICON_PNG_FILE"; else warn "Icon missing"; fi
   if [ -x "$BIN_WRAPPER" ]; then ok "Command present: $BIN_WRAPPER"; else warn "Command missing: $BIN_WRAPPER"; fi
@@ -404,7 +423,7 @@ do_uninstall() {
   uninstall_minecraft
 
   rm -rf "$INSTALL_DIR"
-  rm -f "$SETTINGS_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE"
+  rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE"
   if [ -f "$BIN_WRAPPER" ] && grep -q "$INSTALLED_APP" "$BIN_WRAPPER" 2>/dev/null; then
     rm -f "$BIN_WRAPPER"
     rmdir --ignore-fail-on-non-empty "$BIN_DIR" 2>/dev/null || true
@@ -461,6 +480,16 @@ apply_cli_language() {
     esac
   fi
 }
+
+if [ "$MODE" = "gui" ] || [ "$MODE" = "monitor" ]; then
+  if [ ! -x "$SETTINGS_GUI" ]; then
+    die "The settings app is not installed yet; run: $SCRIPT_DIR/install.sh --apply"
+  fi
+  if [ "$MODE" = "monitor" ]; then
+    exec "$SETTINGS_GUI" --monitor
+  fi
+  exec "$SETTINGS_GUI"
+fi
 
 if [ "$MODE" = "steam" ]; then
   load_settings

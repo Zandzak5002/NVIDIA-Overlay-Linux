@@ -10,6 +10,12 @@ All notable changes to this project are documented in this file.
   Statistics and Appearance, replacing the YAD dialogs.
 - Live HUD preview that updates while changing position, style, metrics,
   labels, color, font size and offsets.
+- GPU Monitor tab with task-manager style overview: summary cards and rolling
+  graphs for GPU usage, VRAM, temperature, power, fan speed, GPU clock, CPU
+  and RAM, plus a live GPU process list (PID, type, process, GPU %, MEM %).
+- Pause/Resume, Reset graphs and Copy stats buttons in the GPU Monitor.
+- Separate app menu entry "NVIDIA-overlay monitor" and `nvidia-overlay
+  --monitor` / `nvidia-overlay --gui` shortcuts to open the graphical app.
 - Preset selector in the settings app and installer: NVIDIA App, Minimal,
   Full, FPS only and Custom. The FPS only preset is available with
   `--preset fps`.
@@ -27,7 +33,8 @@ All notable changes to this project are documented in this file.
   prompt during interactive installs when Steam games are detected.
 - `nvidia-overlay` command installed to `~/.local/bin/nvidia-overlay`.
 - Test and check scripts: `tests/run-tests.sh` and `tests/check.sh`.
-- Screenshots in the README and project badges.
+- Screenshots in the README (settings window, GPU monitor and HUD preview)
+  and project badges.
 - `CHANGELOG.md`, `SECURITY.md` and `CONTRIBUTING.md`.
 - Flake support for `aarch64-linux` and a `formatter` output.
 

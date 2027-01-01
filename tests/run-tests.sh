@@ -49,8 +49,10 @@ assert_file "$TMPHOME/.local/share/nvidia-overlay/toggle.sh"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/settings-gui.sh"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/settings-gui.py"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/settings_gui_model.py"
+assert_file "$TMPHOME/.local/share/nvidia-overlay/gpu_monitor.py"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/app/install.sh"
 assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop"
+assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
 assert_file "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 assert_file "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
 assert_file "$TMPHOME/.local/bin/nvidia-overlay"
@@ -61,6 +63,7 @@ assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_text=RTX 3050"
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'SHOW_SEPARATORS="1"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'LANGUAGE="en"'
 assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop" "StartupWMClass=nvidia-overlay-settings"
+assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop" "--monitor"
 
 if grep -qE '^[[:space:]]*#' "$TMPHOME/.config/MangoHud/MangoHud.conf" "$TMPHOME/.config/nvidia-overlay/settings.conf"; then
   fail "generated config files contain comments"
@@ -98,12 +101,20 @@ import os
 import sys
 
 sys.path.insert(0, sys.argv[1])
+import gpu_monitor
 import settings_gui_model as model
 
 assert model.normalize_metrics("gpu_temp") == ["gpu_usage", "gpu_temp"]
 assert model.normalize_metrics("fps_1pct") == ["fps", "fps_1pct"]
 assert model.preset_for_metrics(model.METRICS_FPS) == "fps"
 assert model.PRESETS["minimal"] == model.METRICS_MINIMAL
+assert gpu_monitor.to_float("52") == 52.0
+assert gpu_monitor.to_float("[N/A]") is None
+pmon = "# gpu pid type sm mem enc dec jpg ofa command\n0 123 C+G 20 15 - - - - kwin_wayland\n0 456 G - - - - - - firefox\n"
+parsed = gpu_monitor.parse_pmon(pmon)
+assert [item["pid"] for item in parsed] == ["123", "456"]
+assert parsed[0]["sm"] == 20.0 and parsed[0]["type"] == "C+G"
+assert parsed[1]["sm"] is None
 settings = model.default_settings()
 settings.update(
     {
@@ -141,6 +152,7 @@ assert_not_exists "$TMPHOME/.config/MangoHud/.generated-by-nvidia-overlay"
 assert_not_exists "$TMPHOME/.config/nvidia-overlay/settings.conf"
 assert_not_exists "$TMPHOME/.local/share/nvidia-overlay"
 assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop"
+assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
 assert_not_exists "$TMPHOME/.local/bin/nvidia-overlay"

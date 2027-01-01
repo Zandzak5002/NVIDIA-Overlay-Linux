@@ -4,8 +4,12 @@ import os
 
 os.environ.setdefault("GDK_BACKEND", "x11")
 
+import math
+import queue
 import subprocess
 import sys
+import threading
+import time
 
 import cairo
 import gi
@@ -20,6 +24,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
+import gpu_monitor
 import settings_gui_model as model
 
 CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
@@ -90,6 +95,38 @@ TEXT = {
         "position_bottom_right": "bottom right",
         "position_top_center": "top center",
         "position_bottom_center": "bottom center",
+        "tab_monitor": "GPU Monitor",
+        "monitor_card_gpu": "GPU usage",
+        "monitor_card_vram": "VRAM",
+        "monitor_card_temp": "Temperature",
+        "monitor_card_power": "Power",
+        "monitor_card_fan": "Fan speed",
+        "monitor_card_clock": "GPU clock",
+        "monitor_card_cpu": "CPU usage",
+        "monitor_card_ram": "RAM",
+        "monitor_graph_gpu": "GPU usage (%)",
+        "monitor_graph_vram": "VRAM usage (%)",
+        "monitor_graph_temp": "Temperature (°C)",
+        "monitor_graph_power": "Power (W)",
+        "monitor_graph_fan": "Fan speed (%)",
+        "monitor_graph_clock": "GPU clock (MHz)",
+        "monitor_graph_cpu": "CPU usage (%)",
+        "monitor_graph_ram": "RAM usage (%)",
+        "monitor_processes": "GPU processes",
+        "monitor_pid": "PID",
+        "monitor_type": "Type",
+        "monitor_process": "Process",
+        "monitor_sm": "GPU %",
+        "monitor_mem": "MEM %",
+        "monitor_no_processes": "No GPU processes found",
+        "monitor_pause": "Pause",
+        "monitor_resume": "Resume",
+        "monitor_reset": "Reset graphs",
+        "monitor_copy": "Copy stats",
+        "monitor_copied": "GPU statistics copied to clipboard.",
+        "monitor_graphs_reset": "Graphs reset.",
+        "monitor_waiting": "Waiting for GPU data...",
+        "monitor_no_gpu": "No NVIDIA GPU data available",
         "metric_labels": {
             "fps": "FPS",
             "fps_1pct": "1% low FPS",
@@ -178,6 +215,38 @@ TEXT = {
         "position_bottom_right": "rechtsonder",
         "position_top_center": "boven midden",
         "position_bottom_center": "onder midden",
+        "tab_monitor": "GPU-monitor",
+        "monitor_card_gpu": "GPU-gebruik",
+        "monitor_card_vram": "VRAM",
+        "monitor_card_temp": "Temperatuur",
+        "monitor_card_power": "Vermogen",
+        "monitor_card_fan": "Fansnelheid",
+        "monitor_card_clock": "GPU-klok",
+        "monitor_card_cpu": "CPU-gebruik",
+        "monitor_card_ram": "RAM",
+        "monitor_graph_gpu": "GPU-gebruik (%)",
+        "monitor_graph_vram": "VRAM-gebruik (%)",
+        "monitor_graph_temp": "Temperatuur (°C)",
+        "monitor_graph_power": "Vermogen (W)",
+        "monitor_graph_fan": "Fansnelheid (%)",
+        "monitor_graph_clock": "GPU-klok (MHz)",
+        "monitor_graph_cpu": "CPU-gebruik (%)",
+        "monitor_graph_ram": "RAM-gebruik (%)",
+        "monitor_processes": "GPU-processen",
+        "monitor_pid": "PID",
+        "monitor_type": "Type",
+        "monitor_process": "Proces",
+        "monitor_sm": "GPU %",
+        "monitor_mem": "MEM %",
+        "monitor_no_processes": "Geen GPU-processen gevonden",
+        "monitor_pause": "Pauzeren",
+        "monitor_resume": "Hervatten",
+        "monitor_reset": "Grafieken wissen",
+        "monitor_copy": "Statistieken kopiëren",
+        "monitor_copied": "GPU-statistieken gekopieerd naar klembord.",
+        "monitor_graphs_reset": "Grafieken gewist.",
+        "monitor_waiting": "Wachten op GPU-gegevens...",
+        "monitor_no_gpu": "Geen NVIDIA-GPU-gegevens beschikbaar",
         "metric_labels": {
             "fps": "FPS",
             "fps_1pct": "1% low FPS",
@@ -283,6 +352,150 @@ def list_monitors():
     return result
 
 
+def hex_to_rgb(color):
+    value = color.lstrip("#")
+    try:
+        return tuple(int(value[index:index + 2], 16) / 255.0 for index in (0, 2, 4))
+    except (ValueError, IndexError):
+        return (0.46, 0.73, 0.0)
+
+
+class GraphCard(Gtk.Box):
+    def __init__(self, key, title, color, unit, fixed_max=None):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.key = key
+        self.color = hex_to_rgb(color)
+        self.unit = unit
+        self.fixed_max = fixed_max
+        self.samples = []
+        self.max_points = 120
+        self.get_style_context().add_class("graph-card")
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.title_label = Gtk.Label(xalign=0)
+        self.title_label.set_text(title)
+        self.value_label = Gtk.Label(xalign=1)
+        self.value_label.set_text("--")
+        header.pack_start(self.title_label, True, True, 0)
+        header.pack_end(self.value_label, False, False, 0)
+        self.pack_start(header, False, False, 0)
+        self.area = Gtk.DrawingArea()
+        self.area.set_size_request(-1, 78)
+        self.area.connect("draw", self.on_draw)
+        self.pack_start(self.area, True, True, 0)
+
+    def format_value(self, value):
+        if value is None:
+            return "N/A"
+        if self.unit == "%":
+            return f"{value:.0f}%"
+        if self.unit == "\u00b0C":
+            return f"{value:.0f} \u00b0C"
+        if self.unit == "W":
+            return f"{value:.1f} W"
+        if self.unit == "MHz":
+            return f"{value:.0f} MHz"
+        return f"{value:.1f} {self.unit}".strip()
+
+    def add_sample(self, value):
+        self.samples.append(value)
+        if len(self.samples) > self.max_points:
+            self.samples = self.samples[-self.max_points:]
+        self.value_label.set_text(self.format_value(value))
+        self.area.queue_draw()
+
+    def clear(self):
+        self.samples = []
+        self.value_label.set_text("--")
+        self.area.queue_draw()
+
+    def on_draw(self, widget, cr):
+        width = widget.get_allocated_width()
+        height = widget.get_allocated_height()
+        if width <= 4 or height <= 4:
+            return False
+        rounded_rect(cr, 1, 1, width - 2, height - 2, 5)
+        cr.set_source_rgba(0.5, 0.5, 0.5, 0.10)
+        cr.fill()
+        x0, x1 = 6.0, width - 6.0
+        y0, y1 = 6.0, height - 6.0
+        cr.set_line_width(1)
+        for frac in (0.25, 0.5, 0.75):
+            y = y0 + (y1 - y0) * frac
+            cr.set_source_rgba(1, 1, 1, 0.07)
+            cr.move_to(x0, y)
+            cr.line_to(x1, y)
+            cr.stroke()
+        values = [value for value in self.samples if value is not None]
+        if not values:
+            return False
+        if self.fixed_max is not None:
+            max_value = float(self.fixed_max)
+        else:
+            raw_max = max(values)
+            if raw_max <= 0:
+                max_value = 1.0
+            else:
+                if self.unit == "\u00b0C":
+                    raw_max = max(100.0, raw_max)
+                max_value = raw_max * 1.12
+                if max_value >= 100:
+                    step = 10.0
+                elif max_value >= 20:
+                    step = 5.0
+                else:
+                    step = 1.0
+                max_value = math.ceil(max_value / step) * step
+        if max_value <= 0:
+            max_value = 1.0
+        total_points = self.max_points
+        start = total_points - len(self.samples)
+        points = []
+        for index, value in enumerate(self.samples):
+            if value is None:
+                points.append(None)
+                continue
+            x = x0 + (x1 - x0) * (start + index) / max(1, total_points - 1)
+            y = y1 - (y1 - y0) * max(0.0, min(1.0, value / max_value))
+            points.append((x, y))
+        red, green, blue = self.color
+        fill_started = False
+        for point in points:
+            if point is None:
+                continue
+            if not fill_started:
+                cr.move_to(point[0], y1)
+                cr.line_to(point[0], point[1])
+                fill_started = True
+            else:
+                cr.line_to(point[0], point[1])
+        last_point = next((point for point in reversed(points) if point is not None), None)
+        if fill_started and last_point is not None:
+            cr.line_to(last_point[0], y1)
+            cr.close_path()
+            cr.set_source_rgba(red, green, blue, 0.16)
+            cr.fill()
+        cr.set_source_rgba(red, green, blue, 1.0)
+        cr.set_line_width(1.8)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        line_started = False
+        for point in points:
+            if point is None:
+                line_started = False
+                continue
+            if not line_started:
+                cr.move_to(point[0], point[1])
+                line_started = True
+            else:
+                cr.line_to(point[0], point[1])
+        cr.stroke()
+        if last_point is not None:
+            cr.arc(last_point[0], last_point[1], 2.4, 0, 6.2832)
+            cr.set_source_rgba(red, green, blue, 1.0)
+            cr.fill()
+        return False
+
+
 class SettingsWindow(Gtk.Window):
     def __init__(self):
         Gdk.set_program_class("nvidia-overlay-settings")
@@ -299,8 +512,23 @@ class SettingsWindow(Gtk.Window):
         self.tabs = {}
         self.monitor_options = []
         self.position_options = []
+        self.monitor_cards = {}
+        self.graph_cards = {}
+        self.monitor_columns = []
+        self.monitor_thread = None
+        self.monitor_stop = None
+        self.monitor_queue = queue.Queue()
+        self.monitor_paused = False
+        self.monitor_started = False
+        self.monitor_latest = {}
+        self.monitor_store = None
+        self.monitor_timer_id = None
+        self.pause_button = None
+        self.monitor_reset_button = None
+        self.monitor_copy_button = None
+        self.monitor_info_label = None
 
-        self.set_default_size(780, 680)
+        self.set_default_size(940, 760)
         self.set_border_width(12)
         icon = find_icon()
         if icon:
@@ -309,6 +537,16 @@ class SettingsWindow(Gtk.Window):
             except Exception:
                 pass
         self.connect("delete-event", self.on_delete)
+        self.connect("destroy", self.on_window_destroy)
+
+        css = Gtk.CssProvider()
+        css.load_from_data(
+            b".monitor-card { background-color: rgba(128,128,128,0.10); border-radius: 8px; padding: 10px; }\n"
+            b".graph-card { background-color: rgba(128,128,128,0.06); border-radius: 8px; padding: 8px; }\n"
+        )
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.add(outer)
@@ -319,8 +557,10 @@ class SettingsWindow(Gtk.Window):
         self.build_display_page()
         self.build_statistics_page()
         self.build_appearance_page()
+        self.build_monitor_page()
 
         preview_frame = Gtk.Frame()
+        self.preview_frame = preview_frame
         preview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         preview_box.set_border_width(8)
         preview_title = Gtk.Label()
@@ -334,6 +574,7 @@ class SettingsWindow(Gtk.Window):
         preview_box.pack_start(self.preview_area, True, True, 0)
         preview_frame.add(preview_box)
         outer.pack_start(preview_frame, False, False, 0)
+        self.notebook.connect("switch-page", self.on_notebook_switch)
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.open_button = Gtk.Button()
@@ -362,6 +603,7 @@ class SettingsWindow(Gtk.Window):
         self.populate_from_settings(self.settings)
         self.retranslate()
         self.update_preview()
+        self.monitor_timer_id = GLib.timeout_add(250, self.poll_monitor)
 
     def t(self, key, **kwargs):
         table = TEXT.get(self.language, TEXT["en"])
@@ -490,6 +732,309 @@ class SettingsWindow(Gtk.Window):
         self.tabs["appearance"] = grid
         self.notebook.append_page(grid, Gtk.Label(label="Appearance"))
 
+    def build_monitor_page(self):
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_border_width(12)
+
+        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.monitor_info_label = Gtk.Label(xalign=0)
+        self.monitor_info_label.set_line_wrap(True)
+        self.monitor_info_label.set_text(self.t("monitor_waiting"))
+        toolbar.pack_start(self.monitor_info_label, True, True, 0)
+        self.monitor_copy_button = Gtk.Button()
+        self.monitor_copy_button.connect("clicked", self.on_copy_stats)
+        toolbar.pack_end(self.monitor_copy_button, False, False, 0)
+        self.monitor_reset_button = Gtk.Button()
+        self.monitor_reset_button.connect("clicked", self.on_reset_graphs)
+        toolbar.pack_end(self.monitor_reset_button, False, False, 0)
+        self.pause_button = Gtk.Button()
+        self.pause_button.connect("clicked", self.on_toggle_monitor_pause)
+        toolbar.pack_end(self.pause_button, False, False, 0)
+        box.pack_start(toolbar, False, False, 0)
+
+        cards = Gtk.Grid()
+        cards.set_column_spacing(10)
+        cards.set_row_spacing(10)
+        cards.set_column_homogeneous(True)
+        card_specs = [
+            ("gpu", "monitor_card_gpu"),
+            ("vram", "monitor_card_vram"),
+            ("temp", "monitor_card_temp"),
+            ("power", "monitor_card_power"),
+            ("fan", "monitor_card_fan"),
+            ("clock", "monitor_card_clock"),
+            ("cpu", "monitor_card_cpu"),
+            ("ram", "monitor_card_ram"),
+        ]
+        for index, (key, label_key) in enumerate(card_specs):
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            card.get_style_context().add_class("monitor-card")
+            title = Gtk.Label(xalign=0)
+            self.label_widgets[label_key] = title
+            value = Gtk.Label(xalign=0)
+            value.set_markup('<span size="x-large" weight="bold">--</span>')
+            sub = Gtk.Label(xalign=0)
+            sub.set_text("")
+            card.pack_start(title, False, False, 0)
+            card.pack_start(value, False, False, 0)
+            card.pack_start(sub, False, False, 0)
+            cards.attach(card, index % 4, index // 4, 1, 1)
+            self.monitor_cards[key] = (value, sub)
+        box.pack_start(cards, False, False, 0)
+
+        graphs = Gtk.Grid()
+        graphs.set_column_spacing(10)
+        graphs.set_row_spacing(10)
+        graphs.set_column_homogeneous(True)
+        graph_specs = [
+            ("gpu", "monitor_graph_gpu", "#76B900", "%", 100),
+            ("vram", "monitor_graph_vram", "#3b82f6", "%", 100),
+            ("temp", "monitor_graph_temp", "#f59e0b", "\u00b0C", None),
+            ("power", "monitor_graph_power", "#a855f7", "W", None),
+            ("fan", "monitor_graph_fan", "#06b6d4", "%", 100),
+            ("clock", "monitor_graph_clock", "#10b981", "MHz", None),
+            ("cpu", "monitor_graph_cpu", "#ef4444", "%", 100),
+            ("ram", "monitor_graph_ram", "#8b5cf6", "%", 100),
+        ]
+        for index, (key, title_key, color, unit, fixed_max) in enumerate(graph_specs):
+            card = GraphCard(key, self.t(title_key), color, unit, fixed_max)
+            card.set_hexpand(True)
+            self.label_widgets[title_key] = card.title_label
+            graphs.attach(card, index % 2, index // 2, 1, 1)
+            self.graph_cards[key] = card
+        box.pack_start(graphs, False, False, 0)
+
+        processes_title = Gtk.Label(xalign=0)
+        self.label_widgets["monitor_processes"] = processes_title
+        box.pack_start(processes_title, False, False, 0)
+
+        self.monitor_store = Gtk.ListStore(str, str, str, str, str)
+        tree = Gtk.TreeView(model=self.monitor_store)
+        columns = [
+            ("monitor_pid", 0, 70),
+            ("monitor_type", 1, 60),
+            ("monitor_process", 2, 360),
+            ("monitor_sm", 3, 70),
+            ("monitor_mem", 4, 70),
+        ]
+        for key, column_index, width in columns:
+            renderer = Gtk.CellRendererText()
+            column = Gtk.TreeViewColumn(self.t(key), renderer, text=column_index)
+            column.set_resizable(True)
+            column.set_min_width(width)
+            tree.append_column(column)
+            self.monitor_columns.append((column, key))
+        process_scroll = Gtk.ScrolledWindow()
+        process_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        process_scroll.set_min_content_height(170)
+        process_scroll.add(tree)
+        box.pack_start(process_scroll, False, False, 0)
+
+        scroll.add(box)
+        self.tabs["monitor"] = scroll
+        self.notebook.append_page(scroll, Gtk.Label(label=self.t("tab_monitor")))
+
+    def on_notebook_switch(self, notebook, page, page_num):
+        frame = getattr(self, "preview_frame", None)
+        if page is self.tabs.get("monitor"):
+            if frame is not None:
+                frame.hide()
+            if not self.monitor_paused:
+                self.start_monitor()
+        elif frame is not None:
+            frame.show()
+
+    def start_monitor(self):
+        if self.monitor_thread is not None and self.monitor_thread.is_alive():
+            return
+        self.monitor_started = True
+        self.monitor_stop = threading.Event()
+        self.monitor_thread = threading.Thread(
+            target=self.monitor_worker, args=(self.monitor_stop,), daemon=True
+        )
+        self.monitor_thread.start()
+
+    def monitor_worker(self, stop_event):
+        cpu_sampler = gpu_monitor.CpuSampler()
+        last_gpu = {}
+        processes = []
+        last_process_time = 0.0
+        while not stop_event.is_set():
+            started = time.time()
+            try:
+                pci = self.settings.get("GPU_PCI", "")
+                gpu = gpu_monitor.query_gpu(pci)
+                if gpu:
+                    last_gpu = gpu
+                if started - last_process_time >= 2.0:
+                    processes = gpu_monitor.sample_processes()
+                    last_process_time = time.time()
+                sample = {}
+                sample.update(last_gpu)
+                sample.update(cpu_sampler.collect())
+                sample["processes"] = processes
+                sample["timestamp"] = time.time()
+                while not self.monitor_queue.empty():
+                    try:
+                        self.monitor_queue.get_nowait()
+                    except queue.Empty:
+                        break
+                self.monitor_queue.put(sample)
+            except Exception:
+                pass
+            elapsed = time.time() - started
+            stop_event.wait(max(0.2, 1.0 - elapsed))
+
+    def poll_monitor(self):
+        latest = None
+        while True:
+            try:
+                latest = self.monitor_queue.get_nowait()
+            except queue.Empty:
+                break
+        if latest is not None and not self.monitor_paused:
+            self.update_monitor(latest)
+        return True
+
+    def format_metric(self, value, decimals, suffix):
+        if value is None:
+            return "N/A"
+        if decimals == 0:
+            return f"{value:.0f}{suffix}"
+        return f"{value:.{decimals}f}{suffix}"
+
+    def set_monitor_card(self, key, value, sub=""):
+        value_label, sub_label = self.monitor_cards[key]
+        escaped = GLib.markup_escape_text(str(value))
+        value_label.set_markup(f'<span size="x-large" weight="bold">{escaped}</span>')
+        sub_label.set_text(str(sub))
+
+    def update_monitor(self, sample):
+        self.monitor_latest = sample
+        gpu_name = sample.get("name", "")
+        driver = sample.get("driver", "")
+        pci = sample.get("pci", "")
+        if gpu_name:
+            parts = [gpu_name]
+            if driver:
+                parts.append(f"driver {driver}")
+            if pci:
+                parts.append(f"PCI {pci}")
+            self.monitor_info_label.set_text("  \u00b7  ".join(parts))
+        else:
+            self.monitor_info_label.set_text(self.t("monitor_no_gpu"))
+
+        self.set_monitor_card("gpu", self.format_metric(sample.get("gpu_util"), 0, "%"), gpu_name)
+        vram_used = sample.get("vram_used_mib")
+        vram_total = sample.get("vram_total_mib")
+        vram_sub = ""
+        if vram_used is not None and vram_total is not None:
+            vram_sub = f"{vram_used / 1024.0:.1f} / {vram_total / 1024.0:.1f} GiB"
+        self.set_monitor_card("vram", self.format_metric(sample.get("vram_pct"), 0, "%"), vram_sub)
+        self.set_monitor_card("temp", self.format_metric(sample.get("temp"), 0, " \u00b0C"), "GPU")
+        power_sub = ""
+        if sample.get("power_limit") is not None:
+            power_sub = f"limit {sample.get('power_limit'):.0f} W"
+        self.set_monitor_card("power", self.format_metric(sample.get("power"), 1, " W"), power_sub)
+        self.set_monitor_card("fan", self.format_metric(sample.get("fan"), 0, " %"), "GPU fan")
+        clock_sub = ""
+        if sample.get("clock_memory") is not None:
+            clock_sub = f"VRAM {sample.get('clock_memory'):.0f} MHz"
+        self.set_monitor_card("clock", self.format_metric(sample.get("clock_graphics"), 0, " MHz"), clock_sub)
+        cpu_sub_parts = []
+        if sample.get("cpu_temp") is not None:
+            cpu_sub_parts.append(f"{sample.get('cpu_temp'):.0f} \u00b0C")
+        if sample.get("cpu_clock") is not None:
+            cpu_sub_parts.append(f"{sample.get('cpu_clock'):.0f} MHz")
+        self.set_monitor_card("cpu", self.format_metric(sample.get("cpu_usage"), 0, " %"), "  \u00b7  ".join(cpu_sub_parts))
+        ram_sub = ""
+        if sample.get("ram_used_gib") is not None and sample.get("ram_total_gib") is not None:
+            ram_sub = f"{sample.get('ram_used_gib'):.1f} / {sample.get('ram_total_gib'):.1f} GiB"
+        self.set_monitor_card("ram", self.format_metric(sample.get("ram_pct"), 0, " %"), ram_sub)
+
+        graph_values = {
+            "gpu": sample.get("gpu_util"),
+            "vram": sample.get("vram_pct"),
+            "temp": sample.get("temp"),
+            "power": sample.get("power"),
+            "fan": sample.get("fan"),
+            "clock": sample.get("clock_graphics"),
+            "cpu": sample.get("cpu_usage"),
+            "ram": sample.get("ram_pct"),
+        }
+        for key, value in graph_values.items():
+            if key in self.graph_cards:
+                self.graph_cards[key].add_sample(value)
+
+        store = self.monitor_store
+        if store is not None:
+            store.clear()
+            processes = sample.get("processes") or []
+            for process in processes:
+                sm = process.get("sm")
+                mem = process.get("mem")
+                store.append(
+                    [
+                        process.get("pid", ""),
+                        process.get("type", ""),
+                        process.get("command", ""),
+                        "-" if sm is None else f"{sm:.0f}%",
+                        "-" if mem is None else f"{mem:.0f}%",
+                    ]
+                )
+            if not processes:
+                store.append(["", "", self.t("monitor_no_processes"), "", ""])
+
+    def on_toggle_monitor_pause(self, button):
+        self.monitor_paused = not self.monitor_paused
+        if self.monitor_paused:
+            if self.monitor_stop is not None:
+                self.monitor_stop.set()
+        else:
+            self.start_monitor()
+        self.pause_button.set_label(self.t("monitor_resume") if self.monitor_paused else self.t("monitor_pause"))
+
+    def on_reset_graphs(self, button):
+        for card in self.graph_cards.values():
+            card.clear()
+        self.set_status("monitor_graphs_reset")
+
+    def on_copy_stats(self, button):
+        sample = self.monitor_latest
+        lines = [
+            self.monitor_info_label.get_text() if self.monitor_info_label is not None else "",
+            f"GPU usage: {self.format_metric(sample.get('gpu_util'), 0, '%')}",
+            f"VRAM: {self.format_metric(sample.get('vram_pct'), 0, '%')} ({self.format_metric(sample.get('vram_used_mib'), 0, ' MiB')} / {self.format_metric(sample.get('vram_total_mib'), 0, ' MiB')})",
+            f"Temperature: {self.format_metric(sample.get('temp'), 0, ' \u00b0C')}",
+            f"Power: {self.format_metric(sample.get('power'), 1, ' W')} / {self.format_metric(sample.get('power_limit'), 0, ' W')}",
+            f"Fan: {self.format_metric(sample.get('fan'), 0, ' %')}",
+            f"GPU clock: {self.format_metric(sample.get('clock_graphics'), 0, ' MHz')}",
+            f"VRAM clock: {self.format_metric(sample.get('clock_memory'), 0, ' MHz')}",
+            f"CPU usage: {self.format_metric(sample.get('cpu_usage'), 0, '%')}",
+            f"CPU temperature: {self.format_metric(sample.get('cpu_temp'), 0, ' \u00b0C')}",
+            f"RAM: {self.format_metric(sample.get('ram_pct'), 0, '%')}",
+        ]
+        processes = sample.get("processes") or []
+        if processes:
+            lines.append("GPU processes:")
+            for process in processes:
+                sm = "-" if process.get("sm") is None else f"{process.get('sm'):.0f}%"
+                mem = "-" if process.get("mem") is None else f"{process.get('mem'):.0f}%"
+                lines.append(f"  {process.get('pid')}  {process.get('type')}  {sm}  {mem}  {process.get('command')}")
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        clipboard.set_text("\n".join(lines), -1)
+        clipboard.store()
+        self.set_status("monitor_copied")
+
+    def on_window_destroy(self, widget):
+        if self.monitor_stop is not None:
+            self.monitor_stop.set()
+        if self.monitor_timer_id is not None:
+            GLib.source_remove(self.monitor_timer_id)
+            self.monitor_timer_id = None
+
     def position_items(self):
         items = []
         for position in model.POSITIONS:
@@ -573,6 +1118,17 @@ class SettingsWindow(Gtk.Window):
         self.notebook.set_tab_label_text(self.tabs["display"], self.t("tab_display"))
         self.notebook.set_tab_label_text(self.tabs["statistics"], self.t("tab_statistics"))
         self.notebook.set_tab_label_text(self.tabs["appearance"], self.t("tab_appearance"))
+        self.notebook.set_tab_label_text(self.tabs["monitor"], self.t("tab_monitor"))
+        for column, key in self.monitor_columns:
+            column.set_title(self.t(key))
+        if self.pause_button is not None:
+            self.pause_button.set_label(self.t("monitor_resume") if self.monitor_paused else self.t("monitor_pause"))
+        if self.monitor_reset_button is not None:
+            self.monitor_reset_button.set_label(self.t("monitor_reset"))
+        if self.monitor_copy_button is not None:
+            self.monitor_copy_button.set_label(self.t("monitor_copy"))
+        if self.monitor_info_label is not None and not self.monitor_latest:
+            self.monitor_info_label.set_text(self.t("monitor_waiting"))
         labels = TEXT.get(self.language, TEXT["en"])["metric_labels"]
         for key, widget in self.label_widgets.items():
             if key in labels:
@@ -934,11 +1490,17 @@ class SettingsWindow(Gtk.Window):
 
 
 def main():
-    args = [arg for arg in sys.argv[1:] if not arg.startswith("--g-fatal-warnings")]
+    start_monitor = "--monitor" in sys.argv[1:]
+    args = [arg for arg in sys.argv[1:] if arg != "--monitor"]
     Gtk.init(args)
     window = SettingsWindow()
     window.show_all()
     window.color_button.set_sensitive(window.active_id(window.style_combo) == "nvidia")
+    if start_monitor:
+        page_num = window.notebook.page_num(window.tabs["monitor"])
+        window.notebook.set_current_page(page_num)
+        window.preview_frame.hide()
+        window.start_monitor()
     Gtk.main()
     return 0
 

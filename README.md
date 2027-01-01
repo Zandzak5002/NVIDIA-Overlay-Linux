@@ -20,11 +20,13 @@ are detected automatically).
 
 ![Settings window](docs/settings-gui.png)
 
+![GPU monitor](docs/gpu-monitor.png)
+
 ![HUD preview](docs/hud-preview.png)
 
-The settings window is a single GTK3 window with a live preview, while the HUD
-can be shown in the in-game MangoHud overlay or in the optional always-on-top
-desktop overlay.
+The settings window is a single GTK3 window with a live preview and a GPU
+monitor tab, while the HUD can be shown in the in-game MangoHud overlay or in
+the optional always-on-top desktop overlay.
 
 ## Features
 
@@ -47,6 +49,12 @@ desktop overlay.
   **separators** (`|`), **accent color** with a color picker and **font size**.
 - **English and Dutch** interface in the settings window and installer
   (`--lang en|nl`).
+- **GPU Monitor** (task-manager style, in the settings app or `nvidia-overlay
+  --monitor`): live cards and rolling graphs for GPU usage, VRAM usage,
+  temperature, power, **fan speed**, GPU clock, CPU and RAM, plus a GPU
+  process list (PID, type, process, GPU % and MEM %). Includes Pause/Resume,
+  Reset graphs and Copy stats buttons. Also available as the app menu entry
+  **"NVIDIA-overlay monitor"**.
 - Only the NVIDIA GPU is shown (the Intel/AMD iGPU is filtered out).
 - Automatic **Modrinth App / Minecraft** integration (including the sandboxed
   launch environment Modrinth uses).
@@ -213,7 +221,7 @@ for a step-by-step guide with detected games. In short:
 
 The easiest way is the application menu entry **"NVIDIA-overlay settings"**
 (or `~/.local/share/nvidia-overlay/settings-gui.sh`). It opens one GTK3
-window with a live HUD preview and three tabs:
+window with a live HUD preview and four tabs:
 
 - **Display**:
   - **Position** of the HUD (top-left, top-right, bottom-left, bottom-right,
@@ -240,9 +248,20 @@ window with a live HUD preview and three tabs:
     positions or further up for bottom positions; this moves both the desktop
     overlay and the in-game HUD);
   - **GPU name in HUD** (automatic, e.g. `RTX 4060`).
+- **GPU Monitor**:
+  - live summary cards for GPU usage, VRAM, temperature, power, fan speed,
+    GPU clock, CPU and RAM;
+  - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed,
+    GPU clock, CPU usage and RAM usage;
+  - GPU process list with PID, type, process name, GPU % and MEM % (like a
+    task manager for the GPU);
+  - **Pause** / **Resume**, **Reset graphs** and **Copy stats** buttons.
+  - Can also be opened directly with `nvidia-overlay --monitor` or the app
+    menu entry **"NVIDIA-overlay monitor"**.
 
 The live preview below the tabs updates immediately while you change
-position, style, metrics, labels, color, font size and offsets.
+position, style, metrics, labels, color, font size and offsets. It is hidden
+while the GPU Monitor tab is active so the graphs get the full window height.
 
 After pressing **Save**, the settings are applied immediately and the window
 **stays open**: the status bar shows "Saved and applied." so you can adjust
@@ -255,12 +274,14 @@ From a terminal:
 
 ```bash
 ~/.local/share/nvidia-overlay/settings-gui.sh
+nvidia-overlay --gui
+nvidia-overlay --monitor
 nvidia-overlay --reconfigure
 ~/.local/share/nvidia-overlay/configure.sh
 ```
 
-The first opens the graphical settings, the second and third the text
-wizard.
+The first two open the graphical settings, `--monitor` opens it directly on
+the GPU Monitor tab, and the last two open the text wizard.
 
 All settings are also stored in `~/.config/nvidia-overlay/settings.conf`:
 
@@ -320,6 +341,8 @@ CLI examples:
 ```bash
 nvidia-overlay --yes --position top-right --preset minimal
 nvidia-overlay --yes --preset fps --separators 0
+nvidia-overlay --gui
+nvidia-overlay --monitor
 nvidia-overlay --yes --lang nl --position bottom-left --metrics "fps,fps_1pct,gpu_usage,gpu_temp,gpu_clock,gpu_power,gpu_fan,vram,cpu_usage,cpu_temp,ram"
 ```
 
@@ -428,7 +451,9 @@ nvidia-overlay/
 │   ├── settings-gui.sh
 │   ├── settings-gui.py
 │   ├── settings_gui_model.py
+│   ├── gpu_monitor.py
 │   ├── settings.desktop.in
+│   ├── monitor.desktop.in
 │   ├── nvidia-overlay-cli.sh.in
 │   ├── nvidia-overlay.svg
 │   ├── nvidia-overlay.png
@@ -438,6 +463,7 @@ nvidia-overlay/
 │   └── run-tests.sh
 ├── docs/
 │   ├── settings-gui.png
+│   ├── gpu-monitor.png
 │   └── hud-preview.png
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
@@ -456,6 +482,9 @@ nvidia-overlay/
 - `settings-gui.py` is a GTK3 application run through the
   `nvidia-overlay-python` runtime. It writes `settings.conf` and runs
   `install.sh --apply` in the background; the window stays open.
+- The GPU Monitor tab samples `nvidia-smi` (and reads `/proc` for CPU/RAM) once
+  per second in a background thread, keeps 120 samples per graph and refreshes
+  the process list every two seconds with `nvidia-smi pmon`.
 - `control=mangohud-%p` in the MangoHud config opens an abstract Unix socket
   per game. `toggle.sh` sends `:hud;` to it and sends `SIGUSR1` to the desktop
   overlay, so everything toggles at once. This also works in native Wayland

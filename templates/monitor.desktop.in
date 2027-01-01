@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NVIDIA-overlay monitor
+Comment=Live NVIDIA GPU graphs, fan speed and process monitor
+Exec=@SETTINGS_GUI@ --monitor
+Icon=nvidia-overlay
+StartupWMClass=nvidia-overlay-settings
+Terminal=false
+Categories=System;Monitor;Utility;
+Keywords=gpu;nvidia;monitor;fan;temperature;vram;overlay;

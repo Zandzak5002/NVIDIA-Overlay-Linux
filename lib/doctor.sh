@@ -98,6 +98,11 @@ run_doctor() {
   else
     doctor_warn "Graphical settings missing (run install.sh --apply)"
   fi
+  if [ -f "$SETTINGS_MONITOR_DESKTOP" ]; then
+    doctor_ok "GPU monitor entry installed"
+  else
+    doctor_warn "GPU monitor entry missing (run install.sh --apply)"
+  fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then
     doctor_ok "Icons installed (SVG + PNG)"
   else
