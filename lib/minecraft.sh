@@ -36,20 +36,15 @@ install_minecraft() {
     return 0
   fi
 
-  # Only back up when we are actually changing the database, and in a temporary
-  # location (/tmp) so no permanent 43MB backups pile up in your home directory.
-  local backup="${TMPDIR:-/tmp}/nvidia-overlay-modrinth-app.db.bak"
-  if ! "$sqlite_bin" "$db" ".timeout 5000" ".backup '$backup'" >/dev/null 2>&1; then
-    warn "Backup of the Modrinth App database failed (continuing anyway)."
-  fi
-
+  # Do NOT create a backup of the database: app.db contains account
+  # credentials/tokens, and a copy in /tmp or the home directory would leave
+  # those readable by other users. Update the hook in place instead.
   if "$sqlite_bin" -cmd ".timeout 5000" "$db" \
       "UPDATE settings SET hook_wrapper='$MC_WRAPPER' WHERE id=0;" >/dev/null 2>&1; then
     local hook
     hook="$("$sqlite_bin" -readonly "$db" "SELECT COALESCE(hook_wrapper,'') FROM settings WHERE id=0;" 2>/dev/null || true)"
     if [ "$hook" = "$MC_WRAPPER" ]; then
       ok "Modrinth App: wrapper hook set to $MC_WRAPPER"
-      info "Temporary emergency backup (if any): $backup"
       if pgrep -u "$(id -u)" -f '/ModrinthApp' >/dev/null 2>&1; then
         info "Note: Modrinth App is running; restart it to use the overlay in Minecraft."
       fi
