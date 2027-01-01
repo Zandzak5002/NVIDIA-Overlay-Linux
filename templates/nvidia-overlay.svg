@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a2d31"/>
+      <stop offset="1" stop-color="#15171a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8ee000"/>
+      <stop offset="1" stop-color="#76B900"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)"/>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="none" stroke="#3c4046" stroke-width="2"/>
+  <rect x="22" y="28" width="84" height="58" rx="9" fill="#0d0f11" stroke="#d7dbde" stroke-width="4"/>
+  <rect x="30" y="36" width="68" height="16" rx="5" fill="#131614"/>
+  <rect x="34" y="41" width="12" height="6" rx="2" fill="#76B900"/>
+  <rect x="50" y="41" width="16" height="6" rx="2" fill="#ffffff" opacity="0.9"/>
+  <rect x="70" y="41" width="12" height="6" rx="2" fill="#76B900"/>
+  <rect x="86" y="41" width="8" height="6" rx="2" fill="#ffffff" opacity="0.9"/>
+  <polyline points="32,74 42,68 52,71 62,61 72,66 82,58 92,63" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="55" y="88" width="18" height="10" fill="#d7dbde"/>
+  <rect x="40" y="98" width="48" height="6" rx="3" fill="#d7dbde"/>
+</svg>

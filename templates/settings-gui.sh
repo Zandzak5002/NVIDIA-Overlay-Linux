@@ -60,7 +60,9 @@ show_error() {
 }
 
 show_form() {
-  local pos_values m style_values desktop_checked labels_checked title
+  local pos_values m style_values desktop_checked labels_checked title icon
+  icon="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/nvidia-overlay.svg"
+  [ -f "$icon" ] || icon="preferences-desktop-display"
   pos_values="$(position_combo_values "$form_position")"
   if [ "$form_style" = "nvidia" ]; then
     style_values="Clean (small, transparent, white)!^NVIDIA App (colored, green)"
@@ -76,7 +78,7 @@ show_form() {
   local args=(
     --form
     --title="$title"
-    --window-icon="preferences-desktop-display"
+    --window-icon="$icon"
     --width=580
     --align=left
     --separator="|"

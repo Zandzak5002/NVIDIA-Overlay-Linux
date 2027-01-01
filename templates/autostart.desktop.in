@@ -2,6 +2,7 @@
 Type=Application
 Name=NVIDIA-overlay desktop
 Comment=Always-on-top performance overlay across the whole desktop
+Icon=nvidia-overlay
 Exec=@DESKTOP_LAUNCHER@
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
