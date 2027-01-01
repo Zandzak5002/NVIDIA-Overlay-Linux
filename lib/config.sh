@@ -5,6 +5,7 @@ ALL_METRICS="fps fps_1pct frametime frametime_graph gpu_usage gpu_temp gpu_clock
 METRICS_NVIDIA="fps fps_1pct gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
 METRICS_MINIMAL="fps gpu_usage gpu_temp cpu_usage"
 METRICS_FULL="fps fps_1pct frametime frametime_graph gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
+METRICS_FPS="fps"
 
 metric_label() {
   case "$1" in
@@ -40,6 +41,8 @@ position_label() {
 }
 
 settings_defaults() {
+  SETTINGS_VERSION="2"
+  LANGUAGE="en"
   POSITION="top-left"
   PRESET="nvidia"
   METRICS="$METRICS_NVIDIA"
@@ -53,7 +56,7 @@ settings_defaults() {
   DESKTOP_OVERLAY="0"
   MONITOR="primary"
   SHOW_LABELS="1"
-  SETTINGS_VERSION="2"
+  SHOW_SEPARATORS="1"
 }
 
 load_settings() {
@@ -102,6 +105,23 @@ validate_settings() {
     *) SHOW_LABELS="1" ;;
   esac
 
+  case "$SHOW_SEPARATORS" in
+    1|0) ;;
+    yes|true|on) SHOW_SEPARATORS="1" ;;
+    no|false|off|"") SHOW_SEPARATORS="0" ;;
+    *) SHOW_SEPARATORS="1" ;;
+  esac
+
+  case "$LANGUAGE" in
+    en|nl) ;;
+    *) LANGUAGE="en" ;;
+  esac
+
+  case "$PRESET" in
+    nvidia|minimal|full|fps|custom) ;;
+    *) PRESET="custom" ;;
+  esac
+
   ACCENT="${ACCENT#\#}"
   if ! [[ "$ACCENT" =~ ^[0-9A-Fa-f]{6}$ ]]; then
     warn "Invalid ACCENT color '$ACCENT'; using 76B900."
@@ -127,6 +147,7 @@ save_settings() {
   SETTINGS_VERSION="2"
   cat > "$SETTINGS_FILE" <<EOF
 SETTINGS_VERSION="$SETTINGS_VERSION"
+LANGUAGE="$LANGUAGE"
 POSITION="$POSITION"
 PRESET="$PRESET"
 METRICS="$METRICS"
@@ -136,6 +157,7 @@ STYLE="$STYLE"
 DESKTOP_OVERLAY="$DESKTOP_OVERLAY"
 MONITOR="$MONITOR"
 SHOW_LABELS="$SHOW_LABELS"
+SHOW_SEPARATORS="$SHOW_SEPARATORS"
 ACCENT="$ACCENT"
 FONT_SIZE="$FONT_SIZE"
 OFFSET_X="$OFFSET_X"
@@ -157,6 +179,7 @@ preset_to_metrics() {
     nvidia)  printf '%s' "$METRICS_NVIDIA" ;;
     minimal) printf '%s' "$METRICS_MINIMAL" ;;
     full)    printf '%s' "$METRICS_FULL" ;;
+    fps)     printf '%s' "$METRICS_FPS" ;;
     *)       return 1 ;;
   esac
 }
@@ -279,8 +302,20 @@ generate_mangohud_conf() {
 }
 
 
+wizard_language() {
+  header "$(t wizard_language_header)"
+  printf '    1) English\n    2) Nederlands\n'
+  local default=1 choice
+  [ "$LANGUAGE" = "nl" ] && default=2
+  choice="$(ask_choice "$default")"
+  case "$choice" in
+    2) LANGUAGE="nl" ;;
+    *) LANGUAGE="en" ;;
+  esac
+}
+
 wizard_position() {
-  header "Where should the HUD be placed?"
+  header "$(t wizard_position_header)"
   local i=1 p default=1 choice
   for p in $POSITIONS; do
     if [ "$p" = "$POSITION" ]; then default="$i"; fi
@@ -298,19 +333,14 @@ wizard_position() {
 }
 
 wizard_metrics() {
-  header "Which statistics should the HUD show?"
-  cat <<'EOF'
-    1) NVIDIA App style (recommended): FPS, 1% low, GPU usage/temp/clock/power/fan,
-       VRAM, CPU usage/temp/clock, RAM
-    2) Minimal: FPS, GPU usage, GPU temp, CPU usage
-    3) Full: everything including frametime (ms) and frametime graph
-    4) Custom: choose each statistic yourself
-EOF
+  header "$(t wizard_metrics_header)"
+  t wizard_metrics_menu
   local default=1 choice m label metrics=""
   case "$PRESET" in
     minimal) default=2 ;;
     full)    default=3 ;;
-    custom)  default=4 ;;
+    fps)     default=4 ;;
+    custom)  default=5 ;;
     *)       default=1 ;;
   esac
   choice="$(ask_choice "$default")"
@@ -318,9 +348,10 @@ EOF
     1) PRESET="nvidia";  METRICS="$METRICS_NVIDIA" ;;
     2) PRESET="minimal"; METRICS="$METRICS_MINIMAL" ;;
     3) PRESET="full";    METRICS="$METRICS_FULL" ;;
-    4)
+    4) PRESET="fps";     METRICS="$METRICS_FPS" ;;
+    5)
       PRESET="custom"
-      header "Choose per statistic (y/n)"
+      header "$(t wizard_custom_header)"
       for m in $ALL_METRICS; do
         label="$(metric_label "$m")"
         case " $METRICS " in
@@ -329,7 +360,7 @@ EOF
         esac
       done
       if [ -z "$metrics" ]; then
-        warn "No statistics selected; using the NVIDIA App preset."
+        warn "$(t wizard_no_metrics)"
         metrics="$METRICS_NVIDIA"
         PRESET="nvidia"
       fi

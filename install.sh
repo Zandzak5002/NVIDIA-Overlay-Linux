@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATES_DIR="$SCRIPT_DIR/templates"
 
 . "$SCRIPT_DIR/lib/common.sh"
+. "$SCRIPT_DIR/lib/i18n.sh"
 . "$SCRIPT_DIR/lib/gpu.sh"
 . "$SCRIPT_DIR/lib/config.sh"
 . "$SCRIPT_DIR/lib/packages.sh"
@@ -13,6 +14,8 @@ TEMPLATES_DIR="$SCRIPT_DIR/templates"
 . "$SCRIPT_DIR/lib/shortcut.sh"
 . "$SCRIPT_DIR/lib/minecraft.sh"
 . "$SCRIPT_DIR/lib/desktop.sh"
+. "$SCRIPT_DIR/lib/steam.sh"
+. "$SCRIPT_DIR/lib/doctor.sh"
 
 usage() {
   cat <<'EOF'
@@ -20,24 +23,29 @@ nvidia-overlay: NVIDIA App-style performance overlay on NixOS (MangoHud)
 
 Usage: ./install.sh [options]
 
-Without options, an interactive wizard asks for position and statistics.
+Without options, an interactive wizard asks for language, position and statistics.
 
 Actions:
-  --reconfigure, -c     Run the wizard again (position + statistics)
+  --reconfigure, -c     Run the wizard again (language, position + statistics)
   --apply               Apply ~/.config/nvidia-overlay/settings.conf without questions
   --status              Show current GPU, settings, HUD and shortcut
+  --doctor              Run a full diagnostic of the installation
+  --steam               Show step-by-step Steam launch options help
   --uninstall           Remove the overlay integration (packages are kept)
+  --uninstall --purge   Remove the integration and packages added to your nix profile
   -h, --help            This help
 
 Settings (skip wizard questions; can be combined with --yes):
   --yes, -y             Do not ask questions; use defaults/saved values
+  --lang LANG           Interface language: en (default) or nl
   --position POS        top-left | top-right | bottom-left | bottom-right |
                         top-center | bottom-center
-  --preset PRESET       nvidia | minimal | full | custom
+  --preset PRESET       nvidia | minimal | full | fps | custom
   --metrics LIST        Comma or space separated statistics:
                         fps fps_1pct frametime frametime_graph gpu_usage gpu_temp
                         gpu_clock gpu_mem_clock gpu_power gpu_fan vram
                         cpu_usage cpu_temp cpu_clock ram
+  --separators BOOL     1/on or 0/off: show | separators in values-only HUD
   --gpu-label TEXT      Name in the HUD (default automatic, e.g. "RTX 4060")
   --pci-dev ADDRESS     PCI address of the NVIDIA GPU (default automatic)
   --no-shortcut         Do not configure the Alt+R shortcut
@@ -57,11 +65,15 @@ DO_MINECRAFT=1
 DO_ENV=1
 DO_DESKTOP=1
 SKIP_PACKAGES=0
+PURGE=0
 CLI_POSITION=""
 CLI_PRESET=""
 CLI_METRICS=""
 CLI_GPU_LABEL=""
 CLI_PCI=""
+CLI_LANGUAGE=""
+CLI_SEPARATORS=""
+SHOW_SEPARATORS="1"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -69,7 +81,14 @@ while [ $# -gt 0 ]; do
     --apply) MODE="apply" ;;
     --reconfigure|--config|-c) MODE="reconfigure" ;;
     --uninstall|--remove) MODE="uninstall" ;;
+    --purge) PURGE=1 ;;
     --status) MODE="status" ;;
+    --doctor) MODE="doctor" ;;
+    --steam) MODE="steam" ;;
+    --lang) [ $# -ge 2 ] || die "--lang requires a value"; CLI_LANGUAGE="$2"; shift ;;
+    --lang=*) CLI_LANGUAGE="${1#*=}" ;;
+    --separators) [ $# -ge 2 ] || die "--separators requires a value"; CLI_SEPARATORS="$2"; shift ;;
+    --separators=*) CLI_SEPARATORS="${1#*=}" ;;
     --position) [ $# -ge 2 ] || die "--position requires a value"; CLI_POSITION="$2"; shift ;;
     --position=*) CLI_POSITION="${1#*=}" ;;
     --preset) [ $# -ge 2 ] || die "--preset requires a value"; CLI_PRESET="$2"; shift ;;
@@ -114,6 +133,8 @@ SETTINGS_DESKTOP="$DATA_HOME/applications/nvidia-overlay-settings.desktop"
 AUTOSTART_DESKTOP="$CONFIG_HOME/autostart/nvidia-overlay-desktop.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 ICON_PNG_FILE="$DATA_HOME/icons/hicolor/128x128/apps/nvidia-overlay.png"
+BIN_DIR="$HOME/.local/bin"
+BIN_WRAPPER="$BIN_DIR/nvidia-overlay"
 
 INTERACTIVE=0
 if [ "$ASSUME_YES" != "1" ] && [ -t 0 ] && [ -t 1 ]; then
@@ -153,6 +174,7 @@ install_script_files() {
     cp -a "$SCRIPT_DIR/flake.nix" "$INSTALLED_APP/" 2>/dev/null || true
     cp -a "$SCRIPT_DIR/flake.lock" "$INSTALLED_APP/" 2>/dev/null || true
     cp -a "$SCRIPT_DIR/nixos-module.nix" "$INSTALLED_APP/" 2>/dev/null || true
+    cp -a "$SCRIPT_DIR/CHANGELOG.md" "$SCRIPT_DIR/SECURITY.md" "$SCRIPT_DIR/CONTRIBUTING.md" "$INSTALLED_APP/" 2>/dev/null || true
     chmod 755 "$INSTALLED_APP/install.sh"
   fi
 
@@ -164,6 +186,18 @@ install_script_files() {
   cp -a "$TEMPLATES_DIR/settings-gui.sh" "$SETTINGS_GUI.tmp.$$" \
     && chmod 755 "$SETTINGS_GUI.tmp.$$" && mv "$SETTINGS_GUI.tmp.$$" "$SETTINGS_GUI" \
     || die "Could not write $SETTINGS_GUI."
+  cp -a "$TEMPLATES_DIR/settings-gui.py" "$INSTALL_DIR/settings-gui.py.tmp.$$" \
+    && chmod 644 "$INSTALL_DIR/settings-gui.py.tmp.$$" && mv "$INSTALL_DIR/settings-gui.py.tmp.$$" "$INSTALL_DIR/settings-gui.py" \
+    || die "Could not write $INSTALL_DIR/settings-gui.py."
+  cp -a "$TEMPLATES_DIR/settings_gui_model.py" "$INSTALL_DIR/settings_gui_model.py.tmp.$$" \
+    && chmod 644 "$INSTALL_DIR/settings_gui_model.py.tmp.$$" && mv "$INSTALL_DIR/settings_gui_model.py.tmp.$$" "$INSTALL_DIR/settings_gui_model.py" \
+    || die "Could not write $INSTALL_DIR/settings_gui_model.py."
+
+  mkdir -p "$BIN_DIR"
+  tmp="$BIN_WRAPPER.tmp.$$"
+  render_template "$TEMPLATES_DIR/nvidia-overlay-cli.sh.in" INSTALLED_INSTALLER > "$tmp" \
+    && chmod 755 "$tmp" && mv "$tmp" "$BIN_WRAPPER" \
+    || die "Could not write $BIN_WRAPPER."
 
   mkdir -p "$(dirname "$ICON_FILE")"
   cp -a "$TEMPLATES_DIR/nvidia-overlay.svg" "$ICON_FILE.tmp.$$" \
@@ -192,6 +226,7 @@ install_script_files() {
   ok "Desktop overlay installed: $OVERLAY_PY"
   ok "Icon installed: $ICON_FILE"
   ok "Icon (PNG) installed: $ICON_PNG_FILE"
+  ok "Command installed: $BIN_WRAPPER"
   ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay settings)"
 }
 
@@ -204,35 +239,40 @@ summary_metrics() {
 }
 
 print_summary() {
-  printf '\n%sDone!%s\n' "$C_BOLD$C_GREEN" "$C_RESET"
+  printf '\n%s%s%s\n' "$C_BOLD$C_GREEN" "$(t done_title)" "$C_RESET"
   if [ -n "$GPU_PCI" ]; then
-    printf '  GPU:              %s (PCI %s) -> HUD label: %s\n' "${GPU_FULL:-$GPU_LABEL}" "$GPU_PCI" "${GPU_LABEL:-GPU}"
+    printf '  %-20s %s (PCI %s) -> HUD label: %s\n' "$(t label_gpu)" "${GPU_FULL:-$GPU_LABEL}" "$GPU_PCI" "${GPU_LABEL:-GPU}"
   else
-    printf '  GPU:              automatic (no NVIDIA GPU detected; no filter)\n'
+    printf '  %-20s automatic (no NVIDIA GPU detected; no filter)\n' "$(t label_gpu)"
   fi
-  printf '  HUD position:     %s (%s)\n' "$(position_label "$POSITION")" "$POSITION"
-  printf '  Style:            %s\n' "$STYLE"
+  printf '  %-20s %s (%s)\n' "$(t label_position)" "$(position_label "$POSITION")" "$POSITION"
+  printf '  %-20s %s\n' "$(t label_style)" "$STYLE"
   if [ "$DESKTOP_OVERLAY" = "1" ]; then
-    printf '  Desktop overlay:  on (all apps / whole desktop, always on top)\n'
+    printf '  %-20s %s\n' "$(t label_desktop_overlay)" "$(t label_desktop_on)"
   else
-    printf '  Desktop overlay:  off\n'
+    printf '  %-20s %s\n' "$(t label_desktop_overlay)" "$(t label_desktop_off)"
   fi
-  printf '  Statistics:       %s\n' "$METRICS"
-  printf '  MangoHud config:  %s\n' "$MANGOHUD_CONF"
-  printf '  User settings:    %s\n' "$SETTINGS_FILE"
-  printf '  Shortcuts:        Alt+R = toggle overlay, Alt+F11 = cycle position\n'
+  printf '  %-20s %s\n' "$(t label_stats)" "$METRICS"
+  printf '  %-20s %s\n' "$(t label_separators)" "$SHOW_SEPARATORS"
+  printf '  %-20s %s\n' "$(t label_mangohud)" "$MANGOHUD_CONF"
+  printf '  %-20s %s\n' "$(t label_settings)" "$SETTINGS_FILE"
+  printf '  %-20s Alt+R = toggle overlay, Alt+F11 = cycle position\n' "$(t label_shortcuts)"
   printf '\n'
-  printf '  Test:             vkcube   (or start a Vulkan game / Minecraft)\n'
-  printf '  Customize:        app menu -> "NVIDIA-overlay settings"\n'
-  printf '                    (or: %s --reconfigure, or edit settings.conf + %s --apply)\n' "$INSTALLED_INSTALLER" "$INSTALLED_INSTALLER"
-  printf '  Uninstall:        %s --uninstall\n' "$INSTALLED_INSTALLER"
+  printf '  %-20s vkcube   (or start a Vulkan game / Minecraft)\n' "$(t label_test)"
+  printf '  %-20s %s\n' "$(t label_customize)" "$(t label_customize_menu)"
+  printf '  %-20s %s\n' "" "$(printf "$(t label_customize_alt)" "$INSTALLED_INSTALLER" "$INSTALLED_INSTALLER")"
+  printf '  %-20s %s\n' "$(t label_uninstall)" "$INSTALLED_INSTALLER --uninstall"
+  printf '  %-20s %s\n' "" "$BIN_WRAPPER --status"
   printf '\n'
   if [ "$DO_ENV" = "1" ]; then
-    printf '  Note: log out and back in once so MANGOHUD=1 is active for all apps\n'
-    printf '  in your session. In this session it already applies to newly started apps.\n'
+    printf '  %s\n' "$(t label_note_logout)"
+    printf '  %s\n' "$(t label_note_logout2)"
   fi
   if [ "$DO_SHORTCUT" = "1" ]; then
-    printf '  The shortcut works in every app (KDE: KGlobalAccel, GNOME: Custom Shortcut).\n'
+    printf '  %s\n' "$(t label_shortcut_info)"
+  fi
+  if steam_present; then
+    printf '  Steam:              launch options: mangohud %%command%%  (run: %s --steam)\n' "$BIN_WRAPPER"
   fi
 }
 
@@ -255,6 +295,10 @@ show_status() {
   printf '  HUD position:       %s\n' "$POSITION"
   printf '  Style:              %s\n' "$STYLE"
   printf '  Desktop overlay:    %s\n' "$DESKTOP_OVERLAY"
+  printf '  Monitor:            %s\n' "$MONITOR"
+  printf '  Labels:             %s\n' "$SHOW_LABELS"
+  printf '  Separators:         %s\n' "$SHOW_SEPARATORS"
+  printf '  Language:           %s\n' "$LANGUAGE"
   printf '  Preset:             %s\n' "$PRESET"
   printf '  Statistics:         %s\n' "$METRICS"
   printf '  GPU filter (pci_dev): %s   label: %s\n' "${GPU_PCI:-<none>}" "${GPU_LABEL:-<none>}"
@@ -273,6 +317,7 @@ show_status() {
     warn "Graphical settings missing (run: $SCRIPT_DIR/install.sh --apply)"
   fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then ok "Icons present: $ICON_FILE, $ICON_PNG_FILE"; else warn "Icon missing"; fi
+  if [ -x "$BIN_WRAPPER" ]; then ok "Command present: $BIN_WRAPPER"; else warn "Command missing: $BIN_WRAPPER"; fi
   if [ -f "$ENV_D_FILE" ]; then ok "MANGOHUD=1 in $ENV_D_FILE"; else warn "No environment.d file"; fi
   if have systemctl && systemctl --user show-environment 2>/dev/null | grep -qx 'MANGOHUD=1'; then
     ok "MANGOHUD=1 active in the current session"
@@ -338,13 +383,19 @@ show_status() {
 
 do_uninstall() {
   if [ "$INTERACTIVE" = "1" ] && [ "$ASSUME_YES" != "1" ]; then
-    if ! ask_yes_no "Remove the nvidia-overlay integration?" n; then
-      info "Cancelled."
+    if ! ask_yes_no "$(t uninstall_confirm)" n; then
+      info "$(t cancelled)"
       exit 0
     fi
   fi
 
-  header "Removing nvidia-overlay"
+  header "$(t uninstall_header)"
+  local pkg_file="$SETTINGS_DIR/installed-packages.txt"
+  local pkg_copy=""
+  if [ "$PURGE" = "1" ] && [ -f "$pkg_file" ]; then
+    pkg_copy="$(mktemp "${TMPDIR:-/tmp}/nvidia-overlay-packages.XXXXXX")"
+    cp -a "$pkg_file" "$pkg_copy"
+  fi
   uninstall_shortcut
 
   stop_desktop_overlay
@@ -354,6 +405,10 @@ do_uninstall() {
 
   rm -rf "$INSTALL_DIR"
   rm -f "$SETTINGS_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE"
+  if [ -f "$BIN_WRAPPER" ] && grep -q "$INSTALLED_APP" "$BIN_WRAPPER" 2>/dev/null; then
+    rm -f "$BIN_WRAPPER"
+    rmdir --ignore-fail-on-non-empty "$BIN_DIR" 2>/dev/null || true
+  fi
   rmdir --ignore-fail-on-non-empty "$DATA_HOME/icons/hicolor/scalable/apps" "$DATA_HOME/icons/hicolor/128x128/apps" 2>/dev/null || true
   if have gtk-update-icon-cache; then
     gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
@@ -380,25 +435,71 @@ do_uninstall() {
     ok "MANGOHUD=1 settings removed (environment.d + ~/.profile)"
   fi
 
+  if [ "$PURGE" = "1" ]; then
+    if [ -n "$pkg_copy" ] && [ -f "$pkg_copy" ]; then
+      purge_packages "$pkg_copy"
+      rm -f "$pkg_copy"
+    else
+      info "No recorded installer packages to remove."
+    fi
+  fi
+
   printf '\n'
-  ok "Removed."
-  info "Packages in your nix profile (mangohud, socat, ...) were not removed."
-  info "Remove them if desired with: nix profile remove mangohud socat vulkan-tools"
-  info "Log out and back in to apply the changes everywhere."
+  ok "$(t uninstall_removed)"
+  if [ "$PURGE" != "1" ]; then
+    info "$(t uninstall_packages_kept)"
+    info "$(t uninstall_packages_hint)"
+  fi
+  info "$(t uninstall_logout)"
 }
 
+apply_cli_language() {
+  if [ -n "$CLI_LANGUAGE" ]; then
+    case "$CLI_LANGUAGE" in
+      en|nl) LANGUAGE="$CLI_LANGUAGE" ;;
+      *) die "Invalid --lang value '$CLI_LANGUAGE'. Valid: en, nl" ;;
+    esac
+  fi
+}
+
+if [ "$MODE" = "steam" ]; then
+  load_settings
+  apply_cli_language
+  show_steam_help
+  exit 0
+fi
+
 if [ "$MODE" = "status" ]; then
+  load_settings
+  apply_cli_language
   show_status
   exit 0
 fi
 
+if [ "$MODE" = "doctor" ]; then
+  load_settings
+  apply_cli_language
+  run_doctor
+  exit $?
+fi
+
 if [ "$MODE" = "uninstall" ]; then
   load_settings
+  apply_cli_language
   do_uninstall
   exit 0
 fi
 
 load_settings
+apply_cli_language
+
+if [ -n "$CLI_SEPARATORS" ]; then
+  case "$CLI_SEPARATORS" in
+    1|yes|true|on) SHOW_SEPARATORS="1" ;;
+    0|no|false|off) SHOW_SEPARATORS="0" ;;
+    *) die "Invalid --separators value '$CLI_SEPARATORS'. Use 1/on or 0/off." ;;
+  esac
+fi
 
 if [ -n "$CLI_POSITION" ]; then
   is_valid_position "$CLI_POSITION" || die "Invalid position '$CLI_POSITION'. Valid: $POSITIONS"
@@ -406,8 +507,8 @@ if [ -n "$CLI_POSITION" ]; then
 fi
 if [ -n "$CLI_PRESET" ]; then
   case "$CLI_PRESET" in
-    nvidia|minimal|full|custom) PRESET="$CLI_PRESET" ;;
-    *) die "Invalid preset '$CLI_PRESET'. Valid: nvidia, minimal, full, custom" ;;
+    nvidia|minimal|full|fps|custom) PRESET="$CLI_PRESET" ;;
+    *) die "Invalid preset '$CLI_PRESET'. Valid: nvidia, minimal, full, fps, custom" ;;
   esac
   if [ "$PRESET" != "custom" ]; then
     METRICS="$(preset_to_metrics "$PRESET")"
@@ -443,6 +544,7 @@ if [ "$MODE" = "install" ] || [ "$MODE" = "reconfigure" ]; then
 fi
 
 if [ "$MODE" != "apply" ] && [ "$INTERACTIVE" = "1" ]; then
+  wizard_language
   wizard_position
   wizard_metrics
 fi
@@ -466,3 +568,10 @@ if [ "$DO_SHORTCUT" = "1" ]; then
 fi
 
 print_summary
+
+if [ "$MODE" != "apply" ] && [ "$INTERACTIVE" = "1" ] && steam_present; then
+  printf '\n'
+  if ask_yes_no "Show Steam launch options help? (mangohud %command%)" n; then
+    show_steam_help
+  fi
+fi

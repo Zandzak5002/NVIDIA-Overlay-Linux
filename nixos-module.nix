@@ -45,7 +45,6 @@ in
     environment.systemPackages = [
       pkgs.mangohud
       pkgs.socat
-      pkgs.yad
       pkgs.vulkan-tools
       overlay-python
     ];

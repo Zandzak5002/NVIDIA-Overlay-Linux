@@ -51,6 +51,7 @@ DEFAULTS = {
     "DESKTOP_OVERLAY": "1",
     "MONITOR": "primary",
     "SHOW_LABELS": "1",
+    "SHOW_SEPARATORS": "1",
     "METRICS": "fps fps_1pct gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram",
     "GPU_PCI": "",
     "ACCENT": "76B900",
@@ -391,6 +392,7 @@ class DesktopOverlay:
         main_items = []
         plain_items = []
         show_labels = self.settings.get("SHOW_LABELS", "1") != "0"
+        show_separators = self.settings.get("SHOW_SEPARATORS", "1") != "0"
         last_group = None
         for metric in self.metrics:
             label = dict(METRICS).get(metric)
@@ -413,7 +415,7 @@ class DesktopOverlay:
                 )
             else:
                 group = metric_group(metric)
-                if last_group is not None and group != last_group:
+                if show_separators and last_group is not None and group != last_group:
                     main_items.append(
                         f'<span font_desc="{font}" weight="normal" foreground="#FFFFFF">|</span>'
                     )

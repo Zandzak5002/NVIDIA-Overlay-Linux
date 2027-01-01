@@ -15,6 +15,7 @@ install_minecraft() {
     if [ "${SKIP_PACKAGES:-0}" != "1" ] && nix_profile_add "nixpkgs#sqlite-interactive" >/dev/null 2>&1; then
       export PATH="$HOME/.nix-profile/bin:$PATH"
       hash -r
+      record_package "sqlite-interactive"
       if have sqlite3; then sqlite_bin="$(command -v sqlite3)"; fi
     fi
   fi

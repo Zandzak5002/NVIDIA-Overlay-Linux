@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+## Unreleased
+
+### Added
+
+- GTK3 single-window settings app (`settings-gui.py`) with tabs for Display,
+  Statistics and Appearance, replacing the YAD dialogs.
+- Live HUD preview that updates while changing position, style, metrics,
+  labels, color, font size and offsets.
+- Preset selector in the settings app and installer: NVIDIA App, Minimal,
+  Full, FPS only and Custom. The FPS only preset is available with
+  `--preset fps`.
+- Monitor selector in the settings app.
+- Color picker for the accent color instead of typing a hex value.
+- "Open config folder" and "Defaults" buttons in the settings app.
+- Language selector (English / Nederlands) in the settings app and installer
+  (`--lang en|nl`), stored as `LANGUAGE` in `settings.conf`.
+- `SHOW_SEPARATORS` setting and `--separators` option to toggle the `|`
+  separators in the values-only HUD.
+- `nvidia-overlay --doctor` diagnostic command.
+- `--uninstall --purge` to remove packages that the installer added to the
+  nix profile.
+- `--steam` option with step-by-step Steam launch options help, plus a
+  prompt during interactive installs when Steam games are detected.
+- `nvidia-overlay` command installed to `~/.local/bin/nvidia-overlay`.
+- Test and check scripts: `tests/run-tests.sh` and `tests/check.sh`.
+- Screenshots in the README and project badges.
+- `CHANGELOG.md`, `SECURITY.md` and `CONTRIBUTING.md`.
+- Flake support for `aarch64-linux` and a `formatter` output.
+
+### Changed
+
+- Settings are applied without closing the settings window; it stays open
+  and shows the saved status.
+- The settings window uses the custom application icon in the titlebar and
+  taskbar.
+- The installer no longer requires YAD; the GTK runtime is installed for the
+  graphical settings app.
+- Generated MangoHud configuration and `settings.conf` contain no comment
+  lines.
+
+### Fixed
+
+- Desktop overlay respects `SHOW_LABELS=0` and `SHOW_SEPARATORS=0`.
+- Uninstall removes the installed command, icons, desktop entry and
+  generated MangoHud configuration (without touching a custom config).
+
+## 1.0.0
+
+### Added
+
+- NVIDIA App-style MangoHud overlay for NixOS with clean and NVIDIA styles.
+- Optional always-on-top desktop overlay across all apps.
+- Alt+R toggle shortcut for KDE Plasma and GNOME, Alt+F11 position cycling.
+- Interactive installer, `--apply`, `--status`, `--reconfigure` and
+  `--uninstall`.
+- Automatic NVIDIA GPU detection and Modrinth App / Minecraft wrapper hook.
+- NixOS module and flake output `nvidia-overlay`.
+- Custom application icon.

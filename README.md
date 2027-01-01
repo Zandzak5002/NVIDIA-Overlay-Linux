@@ -4,10 +4,27 @@
   <img src="templates/nvidia-overlay.png" alt="NVIDIA-overlay icon" width="128" height="128">
 </p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-76B900" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/NixOS-26.11-5277C3" alt="NixOS 26.11">
+  <img src="https://img.shields.io/badge/flake-enabled-76B900" alt="Flake enabled">
+  <img src="https://img.shields.io/badge/GUI-GTK3-informational" alt="GUI: GTK3">
+</p>
+
 NVIDIA App-style performance overlay for **NixOS**, built on
 [MangoHud](https://github.com/flightlessmango/MangoHud). Works on **KDE Plasma
 and GNOME** (Wayland and X11) and on any **NVIDIA GPU** (RTX 3050, RTX 4060, ...
 are detected automatically).
+
+## Screenshots
+
+![Settings window](docs/settings-gui.png)
+
+![HUD preview](docs/hud-preview.png)
+
+The settings window is a single GTK3 window with a live preview, while the HUD
+can be shown in the in-game MangoHud overlay or in the optional always-on-top
+desktop overlay.
 
 ## Features
 
@@ -24,12 +41,20 @@ are detected automatically).
   GUI or with `DESKTOP_OVERLAY="1"` if you want it anyway.
 - **Alt+R** toggles the overlay on/off (in-game and, if enabled, also the
   desktop overlay); **Alt+F11** cycles the position.
-- Choose **where** the HUD is placed (6 positions), **what** it shows
-  (presets or per-statistic checkboxes), its **offset from the edge** and on
-  which **monitor**.
+- Choose **where** the HUD is placed (6 positions), on which **monitor**,
+  **what** it shows (presets NVIDIA App / Minimal / Full / FPS only / Custom,
+  or per-statistic checkboxes), its **offset from the edge**, **labels**,
+  **separators** (`|`), **accent color** with a color picker and **font size**.
+- **English and Dutch** interface in the settings window and installer
+  (`--lang en|nl`).
 - Only the NVIDIA GPU is shown (the Intel/AMD iGPU is filtered out).
 - Automatic **Modrinth App / Minecraft** integration (including the sandboxed
   launch environment Modrinth uses).
+- **Steam help**: `nvidia-overlay --steam` shows step-by-step launch options
+  instructions and detected games.
+- Installs a `nvidia-overlay` command in `~/.local/bin`, with `--status`,
+  `--apply`, `--doctor`, `--reconfigure`, `--steam` and `--uninstall`.
+- Custom application icon shown in the app menu, titlebar and taskbar.
 - Installs in your own nix profile: **no sudo** and no changes to
   `configuration.nix` required.
 
@@ -55,10 +80,11 @@ nix shell 'git+file:///path/to/nvidia-overlay#nvidia-overlay' -c nvidia-overlay
 ```
 
 `nvidia-overlay` is the complete installer (supports `--help`, `--status`,
-`--apply`, `--reconfigure`, `--uninstall`). It writes to `~/.config` and
-`~/.local/share`, so the setup persists after leaving the `nix shell`. Remove
-it later with `nvidia-overlay --uninstall` (or
-`~/.local/share/nvidia-overlay/app/install.sh --uninstall`).
+`--doctor`, `--apply`, `--reconfigure`, `--steam` and `--uninstall`). It
+writes to `~/.config` and `~/.local/share`, so the setup persists after
+leaving the `nix shell`. After installation you can use the installed command
+`~/.local/bin/nvidia-overlay` (or `nvidia-overlay` after logging out and back
+in) or remove it later with `nvidia-overlay --uninstall`.
 
 If flakes are not enabled yet, add
 `--extra-experimental-features 'nix-command flakes'` to the `nix` command.
@@ -75,32 +101,39 @@ Or clone the git repository and run `./install.sh` from the checkout.
 
 Run it as a **normal user** (not with sudo). The installer asks:
 
+- **Language / Taal** (English or Nederlands);
 - **Where should the HUD be placed?** (top-left, top-right, bottom-left,
-  bottom-right, top-center, bottom-center)
-- **Which statistics?** NVIDIA App style, minimal, full or custom.
+  bottom-right, top-center, bottom-center);
+- **Which statistics?** NVIDIA App style, minimal, full, FPS only or custom.
 
 The installer then:
 
-- installs missing packages in your nix profile (`mangohud`, `socat`, `yad`,
-  and optionally `vulkan-tools` and `sqlite-interactive`; internet is needed
-  the first time). The GTK overlay runtime (`nvidia-overlay-python`) is only
-  installed when you enable the optional desktop overlay;
+- installs missing packages in your nix profile (`mangohud`, `socat`,
+  `nvidia-overlay-python` for the GTK settings app, and optionally
+  `vulkan-tools` and `sqlite-interactive`; internet is needed the first
+  time);
 - detects your NVIDIA GPU (`nvidia-smi`, with sysfs fallback) and sets the
   PCI address + HUD label (e.g. `RTX 4060`);
 - generates `~/.config/MangoHud/MangoHud.conf` (clean style);
 - enables `MANGOHUD=1` for all Vulkan apps
-  (`~/.config/environment.d/50-nvidia-overlay.conf` + `~/.profile`);
+  (`~/.config/environment.d/50-nvidia-overlay.conf` + `~/.profile`), and
+  adds `~/.local/bin` to `PATH` there;
 - keeps the **desktop overlay off** by default (no autostart, no polling
   window); it is only started and autostarted when `DESKTOP_OVERLAY="1"`;
 - configures the **Alt+R** shortcut:
   - **KDE Plasma**: via KGlobalAccel;
   - **GNOME**: as a custom shortcut via `gsettings`;
 - configures Modrinth App (if present) so Minecraft launches through the
-  correct wrapper.
+  correct wrapper;
+- installs the settings app, icons and the `~/.local/bin/nvidia-overlay`
+  command.
 
-**Log out and back in once** (or reboot) so `MANGOHUD=1` is active for your
-whole session. In the current session it already applies to newly started
-apps.
+**Log out and back in once** (or reboot) so `MANGOHUD=1` and the updated
+`PATH` are active for your whole session. In the current session they
+already apply to newly started apps.
+
+If Steam games are detected, the interactive installer offers to show the
+step-by-step Steam launch options help.
 
 ## System-wide via `configuration.nix` (optional)
 
@@ -120,8 +153,8 @@ to `/etc/nixos/configuration.nix`:
 ```
 
 Then run `sudo nixos-rebuild switch` and run `./install.sh` as a normal user.
-The installer sees that `mangohud`, `socat`, `yad` and `nvidia-overlay-python`
-are already available and skips the nix-profile part. The module also sets
+The installer sees that `mangohud`, `socat` and `nvidia-overlay-python` are
+already available and skips the nix-profile part. The module also sets
 `MANGOHUD=1` in the session.
 
 With flakes you can use it as a flake input instead:
@@ -139,8 +172,9 @@ The standalone runtime can be tried with
 `nix shell github:Zandzak5002/NVIDIA-Overlay-Linux#overlay-python`. Flake
 outputs: `packages.<sys>.nvidia-overlay` (installer),
 `packages.<sys>.overlay-python` (GTK runtime),
-`apps.<sys>.nvidia-overlay`, `nixosModules.default` and
-`nixosModules.nvidia-overlay`.
+`apps.<sys>.nvidia-overlay`, `formatter.<sys>`, `nixosModules.default` and
+`nixosModules.nvidia-overlay`. Supported systems: `x86_64-linux` and
+`aarch64-linux`.
 
 ## Testing
 
@@ -159,47 +193,80 @@ overlay takes over when a game with MangoHud is running.
 For Minecraft (via Modrinth App): close Modrinth App completely, reopen it
 and start Minecraft.
 
+### Steam
+
+Steam games need the MangoHud wrapper in their launch options. Use:
+
+```bash
+nvidia-overlay --steam
+```
+
+for a step-by-step guide with detected games. In short:
+
+1. Open Steam and go to **Library**.
+2. Right-click a game and choose **Properties**.
+3. Open the **General** tab and set **Launch Options**.
+4. Enter `mangohud %command%`.
+5. Close the window; the overlay appears the next time you launch the game.
+
 ## Customizing (GUI)
 
-The easiest way is the application menu entry **"NVIDIA-overlay settings"**.
-It opens one window where you can change:
+The easiest way is the application menu entry **"NVIDIA-overlay settings"**
+(or `~/.local/share/nvidia-overlay/settings-gui.sh`). It opens one GTK3
+window with a live HUD preview and three tabs:
 
-- **Position** of the HUD (top-left, top-right, bottom-left, bottom-right,
-  top-center, bottom-center);
-- **Style**: *Clean (small, transparent, white)* or *NVIDIA App (colored)*;
-- **Overlay over whole desktop / all apps (optional; always on top)** - off by
-  default (extra KWin compositing/scan-out cost); tick to enable (this also
-  installs the required GTK runtime automatically);
-- **Show labels** in the desktop overlay (off = values only, e.g.
-  `N/A  N/A  42%  45°C  1177MHz  17.2W  51%  |  1.8GiB  |  23%  47°C  4100MHz  |  7.4GiB`,
-  with a `|` between the FPS / GPU / VRAM / CPU / RAM groups);
-- **Which statistics** to show (checkboxes: FPS, 1% low, frametime,
-  GPU usage/temp/clock/power/fan, VRAM, CPU, RAM, ...);
-- **GPU name** in the HUD (automatic, e.g. `RTX 4060`);
-- **Accent color** (only used with the *nvidia* style) and **font size**;
-- **Horizontal distance** and **height / vertical distance** in pixels from
-  the chosen edge (e.g. with *top-left*, height 12 means 12 px below the top
-  edge; a higher value moves it further down). This moves both the desktop
-  overlay and the in-game HUD.
+- **Display**:
+  - **Position** of the HUD (top-left, top-right, bottom-left, bottom-right,
+    top-center, bottom-center);
+  - **Monitor** (primary monitor or a specific monitor);
+  - **Style**: *Clean (small, transparent, white)* or *NVIDIA App (colored)*;
+  - **Preset**: NVIDIA App, Minimal, Full, FPS only or Custom;
+  - **Language**: English or Nederlands;
+  - **Overlay over whole desktop / all apps (optional; always on top)** - off
+    by default (extra KWin compositing/scan-out cost); tick to enable (this
+    also starts the optional desktop overlay);
+  - **Show labels** in the overlay (off = values only);
+  - **Show separators** (`|`) between the FPS / GPU / VRAM / CPU / RAM groups
+    when labels are off.
+- **Statistics**: per-statistic checkboxes: FPS, 1% low, frametime, frametime
+  graph, GPU usage/temp/clock/VRAM clock/power/fan, VRAM, CPU
+  usage/temp/clock and RAM. Selecting a checkbox switches the preset to
+  Custom.
+- **Appearance**:
+  - **Accent color** with a color picker (only used with the *nvidia* style);
+  - **Font size**;
+  - **Horizontal distance** and **height / vertical distance** in pixels from
+    the chosen edge (a higher height moves the HUD further down for top
+    positions or further up for bottom positions; this moves both the desktop
+    overlay and the in-game HUD);
+  - **GPU name in HUD** (automatic, e.g. `RTX 4060`).
+
+The live preview below the tabs updates immediately while you change
+position, style, metrics, labels, color, font size and offsets.
 
 After pressing **Save**, the settings are applied immediately and the window
-**stays open**: the form is reopened with your new values (the title shows
-"saved") so you can adjust several things without reopening the app. Close it
-with **Cancel** or the window close button. **Defaults** resets everything to
-the clean style. The GUI uses `yad` (GTK) and looks the same on KDE and GNOME.
+**stays open**: the status bar shows "Saved and applied." so you can adjust
+several things without reopening the app. **Defaults** resets the form to the
+clean style defaults (including the NVIDIA App preset) without applying until
+you press Save. **Open config folder** opens `~/.config/nvidia-overlay/`.
+Close the window with **Close** or the window close button.
 
 From a terminal:
 
 ```bash
 ~/.local/share/nvidia-overlay/settings-gui.sh
+nvidia-overlay --reconfigure
 ~/.local/share/nvidia-overlay/configure.sh
 ```
 
-The first opens the graphical settings, the second the text wizard.
+The first opens the graphical settings, the second and third the text
+wizard.
 
 All settings are also stored in `~/.config/nvidia-overlay/settings.conf`:
 
 ```bash
+SETTINGS_VERSION="2"
+LANGUAGE="en"
 POSITION="top-left"
 PRESET="nvidia"
 METRICS="fps fps_1pct gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_fan vram cpu_usage cpu_temp cpu_clock ram"
@@ -209,14 +276,17 @@ STYLE="clean"
 DESKTOP_OVERLAY="0"
 MONITOR="primary"
 SHOW_LABELS="1"
+SHOW_SEPARATORS="1"
 ACCENT="76B900"
 FONT_SIZE="20"
 OFFSET_X="12"
 OFFSET_Y="12"
 ```
 
+- `LANGUAGE`: `en` or `nl`.
 - `POSITION`: `top-left`, `top-right`, `bottom-left`, `bottom-right`,
   `top-center` or `bottom-center`.
+- `PRESET`: `nvidia`, `minimal`, `full`, `fps` or `custom`.
 - `METRICS`: any combination of `fps`, `fps_1pct`, `frametime`,
   `frametime_graph`, `gpu_usage`, `gpu_temp`, `gpu_clock`, `gpu_mem_clock`,
   `gpu_power`, `gpu_fan`, `vram`, `cpu_usage`, `cpu_temp`, `cpu_clock`, `ram`.
@@ -226,32 +296,34 @@ OFFSET_Y="12"
 - `DESKTOP_OVERLAY`: `1` for the optional always-on-top overlay across the
   whole desktop; `0` (default) keeps only the in-game overlay.
 - `MONITOR`: `primary` or a screen number (`0`, `1`, ...).
-- `SHOW_LABELS`: `1` shows labels; `0` shows values only, separated by `|`
-  between the FPS / GPU / VRAM / CPU / RAM groups.
-- `ACCENT`: NVIDIA green, only used with `STYLE="nvidia"`.
+- `SHOW_LABELS`: `1` shows labels; `0` shows values only.
+- `SHOW_SEPARATORS`: `1` shows `|` between value groups when labels are off;
+  `0` hides them.
+- `ACCENT`: hex color, only used with `STYLE="nvidia"`.
 - `FONT_SIZE`, `OFFSET_X`, `OFFSET_Y`: font size and distance from the chosen
   edge in pixels.
 
 Apply changes without questions:
 
 ```bash
-./install.sh --apply
+nvidia-overlay --apply
 ```
 
 Or run the wizard again:
 
 ```bash
-./install.sh --reconfigure
+nvidia-overlay --reconfigure
 ```
 
 CLI examples:
 
 ```bash
-./install.sh --yes --position top-right --preset minimal
-./install.sh --yes --position bottom-left --metrics "fps,fps_1pct,gpu_usage,gpu_temp,gpu_clock,gpu_power,gpu_fan,vram,cpu_usage,cpu_temp,ram"
+nvidia-overlay --yes --position top-right --preset minimal
+nvidia-overlay --yes --preset fps --separators 0
+nvidia-overlay --yes --lang nl --position bottom-left --metrics "fps,fps_1pct,gpu_usage,gpu_temp,gpu_clock,gpu_power,gpu_fan,vram,cpu_usage,cpu_temp,ram"
 ```
 
-`./install.sh --help` lists all options.
+`nvidia-overlay --help` lists all options.
 
 ## Desktop, games and OpenGL
 
@@ -267,22 +339,53 @@ CLI examples:
 - **Vulkan games**: receive the in-game overlay automatically (via
   `MANGOHUD=1`).
 - **Minecraft via Modrinth App**: configured automatically by the installer.
-- **Other OpenGL games** (Steam, emulators, standalone games):
-  - Steam: add `mangohud %command%` to the game's launch options;
-  - or start the game with `mangohud <program>`.
+- **Steam**: add `mangohud %command%` to the game's launch options (see
+  `nvidia-overlay --steam`).
+- **Other OpenGL games** (emulators, standalone games): start the game with
+  `mangohud <program>`.
 
-## Status and uninstall
+## Status, doctor and uninstall
 
 ```bash
-./install.sh --status
-./install.sh --uninstall
+nvidia-overlay --status
+nvidia-overlay --doctor
+nvidia-overlay --uninstall
+nvidia-overlay --uninstall --purge
 ```
 
-`--status` shows GPU, settings, overlay sockets and shortcut; `--uninstall`
-removes the overlay integration after asking for confirmation.
+`--status` shows GPU, settings, overlay sockets and shortcut. `--doctor` runs
+a full diagnostic (GPU detection, commands, MangoHud config vs settings,
+environment variables, settings app, icons, command, desktop overlay state,
+shortcut, running overlays and writable config folder) and exits non-zero if
+errors are found.
 
-Uninstalling keeps the packages in your nix profile; the installer prints how
-to remove those as well if desired.
+`--uninstall` removes the overlay integration after asking for confirmation.
+It keeps the packages in your nix profile; `--uninstall --purge` also removes
+the packages that the installer recorded as installed in your nix profile
+(`mangohud`, `socat`, `overlay-python`, optionally `vulkan-tools` and
+`sqlite-interactive`). Packages that were already present or managed
+system-wide are left untouched.
+
+Uninstalling removes the generated MangoHud config (a custom config without
+the installer marker is kept), settings, settings app, icons, desktop entry
+and the `~/.local/bin/nvidia-overlay` command.
+
+## Development and tests
+
+```bash
+./tests/check.sh
+./tests/run-tests.sh
+```
+
+`tests/check.sh` runs shell syntax checks, Python compile checks, shellcheck
+(via `nix shell nixpkgs#shellcheck` when it is not installed) and
+`nix flake check`. `tests/run-tests.sh` runs the installer in a temporary
+HOME directory and tests config generation, re-apply without backups,
+language/preset/separator options, doctor output, the settings model and
+uninstall.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and
+[SECURITY.md](SECURITY.md).
 
 ## Sharing
 
@@ -304,13 +407,16 @@ nvidia-overlay/
 ├── flake.nix, flake.lock
 ├── lib/
 │   ├── common.sh
+│   ├── i18n.sh
 │   ├── gpu.sh
 │   ├── config.sh
 │   ├── packages.sh
 │   ├── env.sh
 │   ├── shortcut.sh
 │   ├── desktop.sh
-│   └── minecraft.sh
+│   ├── minecraft.sh
+│   ├── steam.sh
+│   └── doctor.sh
 ├── templates/
 │   ├── MangoHud.conf.in
 │   ├── toggle.sh.in
@@ -320,10 +426,22 @@ nvidia-overlay/
 │   ├── minecraft-wrapper.sh.in
 │   ├── configure.sh.in
 │   ├── settings-gui.sh
+│   ├── settings-gui.py
+│   ├── settings_gui_model.py
 │   ├── settings.desktop.in
+│   ├── nvidia-overlay-cli.sh.in
 │   ├── nvidia-overlay.svg
 │   ├── nvidia-overlay.png
 │   └── kglobalaccel.desktop.in
+├── tests/
+│   ├── check.sh
+│   └── run-tests.sh
+├── docs/
+│   ├── settings-gui.png
+│   └── hud-preview.png
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── SECURITY.md
 └── README.md
 ```
 
@@ -335,6 +453,9 @@ nvidia-overlay/
   (`desktop-overlay.py`), a transparent click-through XWayland window that
   stays above all windows and shows the same statistics (FPS shows `N/A`
   outside a game). It is only installed/started when `DESKTOP_OVERLAY="1"`.
+- `settings-gui.py` is a GTK3 application run through the
+  `nvidia-overlay-python` runtime. It writes `settings.conf` and runs
+  `install.sh --apply` in the background; the window stays open.
 - `control=mangohud-%p` in the MangoHud config opens an abstract Unix socket
   per game. `toggle.sh` sends `:hud;` to it and sends `SIGUSR1` to the desktop
   overlay, so everything toggles at once. This also works in native Wayland
@@ -350,14 +471,18 @@ nvidia-overlay/
 - **Desktop overlay not visible**: this is the default (it is off to avoid
   extra compositing/scan-out work). To enable it, tick **"Overlay over whole
   desktop / all apps"** in the GUI (or set `DESKTOP_OVERLAY="1"` in
-  `settings.conf`) and run `./install.sh --apply`. If it is enabled and still
-  not visible: check `./install.sh --status`; it hides while a MangoHud app
-  (e.g. a Vulkan game or `vkcube`) is running, and **Alt+R** also hides it.
+  `settings.conf`) and run `nvidia-overlay --apply`. If it is enabled and still
+  not visible: run `nvidia-overlay --doctor` or `nvidia-overlay --status`; it
+  hides while a MangoHud app (e.g. a Vulkan game or `vkcube`) is running, and
+  **Alt+R** also hides it.
 - **No overlay after logging in**: log out and back in, or check with
-  `./install.sh --status` whether `MANGOHUD=1` is in your session.
-- **Monitor**: the desktop overlay defaults to the primary monitor; set
-  `MONITOR="0"` or `MONITOR="1"` in `settings.conf` for another monitor and
-  run `./install.sh --apply`.
+  `nvidia-overlay --doctor` whether `MANGOHUD=1` is in your session.
+- **`nvidia-overlay: command not found`**: log out and back in (the installer
+  adds `~/.local/bin` to `PATH` in `~/.profile`), or run
+  `~/.local/bin/nvidia-overlay` directly.
+- **Monitor**: choose it in the GUI (Display tab -> Monitor) or set
+  `MONITOR="primary"` / `MONITOR="0"` / `MONITOR="1"` in `settings.conf` and
+  run `nvidia-overlay --apply`.
 - **Alt+R does nothing**: check that `vkcube` runs with the overlay and press
   Alt+R. If the shortcut does not work in GNOME: Settings -> Keyboard ->
   Shortcuts -> Custom -> `NVIDIA-overlay on/off` (command
@@ -370,6 +495,10 @@ nvidia-overlay/
   `--gpu-label` / `--pci-dev` or in `settings.conf`, then run `--apply`.
   Find the PCI address with
   `nvidia-smi --query-gpu=name,pci.bus_id --format=csv`.
+- **Steam overlay missing**: add `mangohud %command%` to the game's launch
+  options; run `nvidia-overlay --steam` for the full steps.
+- **Settings window or language**: run `nvidia-overlay --reconfigure --lang nl`
+  (or `--lang en`) to change the saved language and reinstall the integration.
 
 ## License
 
