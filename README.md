@@ -1,5 +1,9 @@
 # nvidia-overlay
 
+<p align="center">
+  <img src="templates/nvidia-overlay.png" alt="NVIDIA-overlay icon" width="128" height="128">
+</p>
+
 NVIDIA App-style performance overlay for **NixOS**, built on
 [MangoHud](https://github.com/flightlessmango/MangoHud). Works on **KDE Plasma
 and GNOME** (Wayland and X11) and on any **NVIDIA GPU** (RTX 3050, RTX 4060, ...
