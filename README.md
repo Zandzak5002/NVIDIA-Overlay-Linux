@@ -81,10 +81,13 @@ the optional always-on-top desktop overlay.
 - **Launcher wrapper**: `nvidia-overlay-run` for Steam, PrismLauncher,
   ATLauncher, Lutris, Heroic and other launchers.
 - Installs a `nvidia-overlay` command in `~/.local/bin`, with `--status`,
-  `--status --json`, `--apply`, `--doctor`, `--reconfigure`, `--version`,
-  `--toggle`, `--reset`, `--profile`, `--export`, `--import`, `--steam*`,
-  `--gui`, `--monitor`, `--mini` and `--uninstall`, plus bash completion in
-  `~/.local/share/bash-completion/completions/nvidia-overlay`.
+  `--status --json`, `--apply`, `--doctor`, `--test`, `--reconfigure`,
+  `--version`, `--toggle`, `--reset`, `--profile`, `--export`, `--import`,
+  `--steam*`, `--gui`, `--monitor`, `--mini` and `--uninstall`, plus bash
+  completion in `~/.local/share/bash-completion/completions/nvidia-overlay`.
+- Full CLI control over every setting (`--style`, `--screen`, colors, opacity,
+  corners, outline, font size, offsets, labels, separators, metrics, presets,
+  language, GPU label/PCI).
 - Custom application icon shown in the app menu, titlebar and taskbar.
 - Installs in your own nix profile: **no sudo** and no changes to
   `configuration.nix` required.
@@ -425,6 +428,14 @@ OFFSET_Y="12"
 - `FONT_SIZE`, `OFFSET_X`, `OFFSET_Y`: font size and distance from the chosen
   edge in pixels.
 
+Every setting can also be set from the command line, for example:
+
+```bash
+nvidia-overlay --yes --style nvidia --accent 76B900 --background-alpha 55 \
+  --background-color 000000 --text-color FFFFFF --round-corners 4 \
+  --outline 1.0 --font-size 20 --offset-x 12 --offset-y 12 --screen primary
+```
+
 Apply changes without questions:
 
 ```bash
@@ -442,6 +453,8 @@ CLI examples:
 ```bash
 nvidia-overlay --yes --position top-right --preset minimal
 nvidia-overlay --yes --preset fps --separators 0
+nvidia-overlay --yes --style nvidia --background-alpha 55 --round-corners 6 --show-labels 1
+nvidia-overlay --test
 nvidia-overlay --gui
 nvidia-overlay --monitor
 nvidia-overlay --mini
@@ -497,19 +510,24 @@ nvidia-overlay --yes --lang nl --position bottom-left --metrics "fps,fps_1pct,gp
 nvidia-overlay --status
 nvidia-overlay --status --json
 nvidia-overlay --doctor
+nvidia-overlay --test
 nvidia-overlay --toggle
 nvidia-overlay --version
 nvidia-overlay --uninstall
 nvidia-overlay --uninstall --purge
+nvidia-overlay --uninstall --no-steam-revert
 ```
 
 `--status` shows GPU, settings, overlay sockets and shortcut; `--status
 --json` prints the same information as JSON. `--toggle` toggles the overlay
-like Alt+R. `--doctor` runs
-a full diagnostic (GPU detection, commands, MangoHud config vs settings,
-environment variables, settings app, icons, command, desktop overlay state,
-shortcut, running overlays and writable config folder) and exits non-zero if
-errors are found.
+like Alt+R. `--test` starts `vkcube`/`vkgears` with MangoHud for about four
+seconds and verifies that the overlay opens its control socket (and prints
+the log on failure). `--doctor` runs a full diagnostic (GPU detection,
+commands, MangoHud config vs settings, `MANGOHUD_CONFIG`/`MANGOHUD_CONFIGFILE`
+conflicts, environment variables, settings app, mini monitor, completion,
+icons, command, launcher wrapper, desktop overlay state, pending Steam
+changes, shortcut, running overlays and writable config folder) and exits
+non-zero if errors are found.
 
 `--uninstall` removes the overlay integration after asking for confirmation.
 It keeps the packages in your nix profile; `--uninstall --purge` also removes
@@ -520,8 +538,10 @@ system-wide are left untouched.
 
 Uninstalling removes the generated MangoHud config (a custom config without
 the installer marker is kept), settings, profiles, settings app, icons,
-desktop entries and the `~/.local/bin/nvidia-overlay` and
-`~/.local/bin/nvidia-overlay-run` commands.
+desktop entries, bash completion and the `~/.local/bin/nvidia-overlay` and
+`~/.local/bin/nvidia-overlay-run` commands. If Steam launch options were
+changed with `--steam-apply`, uninstall restores them automatically; pass
+`--no-steam-revert` to keep them.
 
 ## Development and tests
 
@@ -535,9 +555,10 @@ desktop entries and the `~/.local/bin/nvidia-overlay` and
 (via `nix shell nixpkgs#shellcheck` when it is not installed),
 `nix flake check` and the GUI tests (set `NVIDIA_OVERLAY_SKIP_GUI=1` to skip
 the GUI tests). `tests/run-tests.sh` runs the installer in a temporary HOME
-directory and tests config generation, re-apply without backups,
-language/preset/separator options, profiles, export/import, reset, doctor
-output, Steam config handling, the settings model and uninstall.
+directory and tests config generation, re-apply without backups, all CLI
+setting options, profiles, export/import, reset, doctor output, Steam config
+handling (including reverting launch options on uninstall), the settings
+model and uninstall.
 `tests/run-gui-tests.sh` opens the GTK window (using `xvfb-run` when no
 display is available) and checks the settings UI, profiles, language switch,
 appearance controls, GPU monitor sampling and CSV export.

@@ -1,4 +1,48 @@
 
+run_overlay_test() {
+  local cmd="" log pid sock i
+  if have vkcube; then
+    cmd="$(command -v vkcube)"
+  elif have vkgears; then
+    cmd="$(command -v vkgears)"
+  else
+    err "vkcube/vkgears not found; install vulkan-tools first (run install.sh --apply)."
+    return 1
+  fi
+  if ! have mangohud; then
+    err "mangohud not found; run install.sh --apply."
+    return 1
+  fi
+  if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    err "No graphical session found (DISPLAY and WAYLAND_DISPLAY are empty)."
+    return 1
+  fi
+  log="${TMPDIR:-/tmp}/nvidia-overlay-test.log"
+  info "Starting MangoHud test with $(basename "$cmd") for about 4 seconds..."
+  MANGOHUD=1 timeout 4 mangohud "$cmd" >"$log" 2>&1 &
+  pid=$!
+  sock=""
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 0.3
+    sock="$(grep -aoE '@mangohud-[0-9]+' /proc/net/unix 2>/dev/null | head -n1 || true)"
+    [ -n "$sock" ] && break
+    kill -0 "$pid" 2>/dev/null || break
+  done
+  wait "$pid" 2>/dev/null || true
+  if [ -n "$sock" ]; then
+    ok "MangoHud test succeeded (control socket $sock)."
+    return 0
+  fi
+  warn "MangoHud did not open a control socket during the test."
+  if [ -f "$log" ]; then
+    while IFS= read -r line; do
+      info "  $line"
+    done < <(tail -n 5 "$log" 2>/dev/null)
+  fi
+  info "Log: $log"
+  return 1
+}
+
 doctor_ok() {
   DOCTOR_OK=$((DOCTOR_OK + 1))
   ok "$*"
@@ -50,11 +94,27 @@ run_doctor() {
   else
     doctor_warn "sqlite3 not found; Modrinth App integration may need manual setup"
   fi
+  if have nvidia-settings; then
+    doctor_ok "nvidia-settings found (fan RPM support)"
+  else
+    doctor_warn "nvidia-settings not found; fan RPM will show N/A"
+  fi
+  if [ -n "${MANGOHUD_CONFIG:-}" ] || [ -n "${MANGOHUD_CONFIGFILE:-}" ]; then
+    doctor_warn "MANGOHUD_CONFIG or MANGOHUD_CONFIGFILE is set in the environment and may override the generated config"
+  else
+    doctor_ok "No conflicting MANGOHUD_CONFIG environment variable"
+  fi
+  if grep -Rqs 'MANGOHUD_CONFIG' "$HOME/.config/environment.d" "$HOME/.profile" 2>/dev/null; then
+    doctor_warn "MANGOHUD_CONFIG found in environment.d or ~/.profile; it may override the generated config"
+  fi
 
   if [ -f "$SETTINGS_FILE" ]; then
     doctor_ok "Settings file present: $SETTINGS_FILE"
   else
     doctor_warn "Settings file missing: $SETTINGS_FILE (run install.sh --apply)"
+  fi
+  if [ -f "$SETTINGS_DIR/steam-changes.json" ]; then
+    doctor_ok "Steam launch options changed by --steam-apply (revert with --steam-revert)"
   fi
 
   local marker
@@ -107,6 +167,11 @@ run_doctor() {
     doctor_ok "Mini monitor entry installed"
   else
     doctor_warn "Mini monitor entry missing (run install.sh --apply)"
+  fi
+  if [ -f "$COMPLETION_FILE" ]; then
+    doctor_ok "Bash completion installed"
+  else
+    doctor_warn "Bash completion missing (run install.sh --apply)"
   fi
   if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then
     doctor_ok "Icons installed (SVG + PNG)"

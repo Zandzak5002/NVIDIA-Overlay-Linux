@@ -12,7 +12,7 @@ _nvidia_overlay_complete() {
   COMPREPLY=()
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
-  opts="--reconfigure --config -c --gui --monitor --mini --apply --status --doctor --steam --steam-apply --steam-revert --version --toggle --reset --profile --save-profile --delete-profile --list-profiles --export --import --json --lang --position --preset --metrics --separators --gpu-label --pci-dev --no-shortcut --no-minecraft --no-env --no-desktop --no-packages --uninstall --remove --purge --yes -y --help -h"
+  opts="--reconfigure --config -c --gui --monitor --mini --apply --status --doctor --test --steam --steam-apply --steam-revert --version --toggle --reset --profile --save-profile --delete-profile --list-profiles --export --import --json --lang --position --preset --metrics --separators --style --screen --show-labels --desktop-overlay --accent --background-color --background-alpha --text-color --round-corners --outline --font-size --offset-x --offset-y --gpu-label --pci-dev --no-shortcut --no-minecraft --no-env --no-desktop --no-steam-revert --no-packages --uninstall --remove --purge --yes -y --help -h"
   case "$prev" in
     --position)
       _nvidia_overlay_complete_words "top-left top-right bottom-left bottom-right top-center bottom-center" "$cur"
@@ -20,6 +20,22 @@ _nvidia_overlay_complete() {
       ;;
     --preset)
       _nvidia_overlay_complete_words "nvidia minimal full fps custom" "$cur"
+      return 0
+      ;;
+    --style)
+      _nvidia_overlay_complete_words "clean nvidia" "$cur"
+      return 0
+      ;;
+    --screen)
+      _nvidia_overlay_complete_words "primary 0 1 2 3" "$cur"
+      return 0
+      ;;
+    --show-labels|--desktop-overlay)
+      _nvidia_overlay_complete_words "1 0 yes no on off" "$cur"
+      return 0
+      ;;
+    --background-alpha)
+      _nvidia_overlay_complete_words "auto 0 25 50 55 75 100" "$cur"
       return 0
       ;;
     --lang)

@@ -47,8 +47,10 @@ Actions:
   --export FILE         Export the current settings to FILE
   --import FILE         Import settings from FILE and apply
   --json                With --status: print status as JSON
+  --test                Run a quick MangoHud test with vkcube/vkgears
   --uninstall           Remove the overlay integration (packages are kept)
   --uninstall --purge   Remove the integration and packages added to your nix profile
+  --no-steam-revert     With --uninstall: keep Steam launch options changed by --steam-apply
   -h, --help            This help
 
 Settings (skip wizard questions; can be combined with --yes):
@@ -62,6 +64,19 @@ Settings (skip wizard questions; can be combined with --yes):
                         gpu_clock gpu_mem_clock gpu_power gpu_fan vram
                         cpu_usage cpu_temp cpu_clock ram
   --separators BOOL     1/on or 0/off: show | separators in values-only HUD
+  --style STYLE         clean | nvidia
+  --screen MON          primary or a monitor number (0, 1, ...)
+  --show-labels BOOL    1/on or 0/off
+  --desktop-overlay B   1/on or 0/off: enable the optional desktop overlay
+  --accent HEX          Accent color (6 hex digits)
+  --background-color HEX  HUD background color (6 hex digits)
+  --background-alpha V  auto or 0-100
+  --text-color HEX      HUD text color (6 hex digits)
+  --round-corners N     Corner radius 0-20
+  --outline N           Text outline thickness 0-5 (NVIDIA style)
+  --font-size N         Font size 8-64
+  --offset-x N          Horizontal distance from edge in pixels
+  --offset-y N          Vertical distance from edge in pixels
   --gpu-label TEXT      Name in the HUD (default automatic, e.g. "RTX 4060")
   --pci-dev ADDRESS     PCI address of the NVIDIA GPU (default automatic)
   --no-shortcut         Do not configure the Alt+R shortcut
@@ -94,6 +109,20 @@ CLI_SAVE_PROFILE=""
 CLI_DELETE_PROFILE=""
 CLI_EXPORT=""
 CLI_IMPORT=""
+CLI_STYLE=""
+CLI_MONITOR=""
+CLI_SHOW_LABELS=""
+CLI_DESKTOP_OVERLAY=""
+CLI_ACCENT=""
+CLI_BG_COLOR=""
+CLI_BG_ALPHA=""
+CLI_TEXT_COLOR=""
+CLI_ROUND_CORNERS=""
+CLI_OUTLINE=""
+CLI_FONT_SIZE=""
+CLI_OFFSET_X=""
+CLI_OFFSET_Y=""
+STEAM_REVERT=1
 JSON_OUT=0
 SHOW_SEPARATORS="1"
 
@@ -131,6 +160,34 @@ while [ $# -gt 0 ]; do
     --lang=*) CLI_LANGUAGE="${1#*=}" ;;
     --separators) [ $# -ge 2 ] || die "--separators requires a value"; CLI_SEPARATORS="$2"; shift ;;
     --separators=*) CLI_SEPARATORS="${1#*=}" ;;
+    --style) [ $# -ge 2 ] || die "--style requires a value"; CLI_STYLE="$2"; shift ;;
+    --style=*) CLI_STYLE="${1#*=}" ;;
+    --screen) [ $# -ge 2 ] || die "--screen requires a value"; CLI_MONITOR="$2"; shift ;;
+    --screen=*) CLI_MONITOR="${1#*=}" ;;
+    --show-labels) [ $# -ge 2 ] || die "--show-labels requires a value"; CLI_SHOW_LABELS="$2"; shift ;;
+    --show-labels=*) CLI_SHOW_LABELS="${1#*=}" ;;
+    --desktop-overlay) [ $# -ge 2 ] || die "--desktop-overlay requires a value"; CLI_DESKTOP_OVERLAY="$2"; shift ;;
+    --desktop-overlay=*) CLI_DESKTOP_OVERLAY="${1#*=}" ;;
+    --accent) [ $# -ge 2 ] || die "--accent requires a value"; CLI_ACCENT="$2"; shift ;;
+    --accent=*) CLI_ACCENT="${1#*=}" ;;
+    --background-color) [ $# -ge 2 ] || die "--background-color requires a value"; CLI_BG_COLOR="$2"; shift ;;
+    --background-color=*) CLI_BG_COLOR="${1#*=}" ;;
+    --background-alpha) [ $# -ge 2 ] || die "--background-alpha requires a value"; CLI_BG_ALPHA="$2"; shift ;;
+    --background-alpha=*) CLI_BG_ALPHA="${1#*=}" ;;
+    --text-color) [ $# -ge 2 ] || die "--text-color requires a value"; CLI_TEXT_COLOR="$2"; shift ;;
+    --text-color=*) CLI_TEXT_COLOR="${1#*=}" ;;
+    --round-corners) [ $# -ge 2 ] || die "--round-corners requires a value"; CLI_ROUND_CORNERS="$2"; shift ;;
+    --round-corners=*) CLI_ROUND_CORNERS="${1#*=}" ;;
+    --outline) [ $# -ge 2 ] || die "--outline requires a value"; CLI_OUTLINE="$2"; shift ;;
+    --outline=*) CLI_OUTLINE="${1#*=}" ;;
+    --font-size) [ $# -ge 2 ] || die "--font-size requires a value"; CLI_FONT_SIZE="$2"; shift ;;
+    --font-size=*) CLI_FONT_SIZE="${1#*=}" ;;
+    --offset-x) [ $# -ge 2 ] || die "--offset-x requires a value"; CLI_OFFSET_X="$2"; shift ;;
+    --offset-x=*) CLI_OFFSET_X="${1#*=}" ;;
+    --offset-y) [ $# -ge 2 ] || die "--offset-y requires a value"; CLI_OFFSET_Y="$2"; shift ;;
+    --offset-y=*) CLI_OFFSET_Y="${1#*=}" ;;
+    --no-steam-revert) STEAM_REVERT=0 ;;
+    --test) MODE="test" ;;
     --position) [ $# -ge 2 ] || die "--position requires a value"; CLI_POSITION="$2"; shift ;;
     --position=*) CLI_POSITION="${1#*=}" ;;
     --preset) [ $# -ge 2 ] || die "--preset requires a value"; CLI_PRESET="$2"; shift ;;
@@ -486,7 +543,14 @@ do_uninstall() {
   stop_desktop_overlay
   rm -f "$AUTOSTART_DESKTOP"
 
-  uninstall_minecraft
+  if [ "$DO_MINECRAFT" = "1" ]; then
+    uninstall_minecraft
+  fi
+
+  if [ "$STEAM_REVERT" = "1" ] && [ -f "$SETTINGS_DIR/steam-changes.json" ]; then
+    info "Reverting Steam launch options changed by --steam-apply..."
+    steam_revert_changes || warn "Could not revert Steam launch options; check Steam manually."
+  fi
 
   rm -rf "$INSTALL_DIR"
   rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$SETTINGS_MINI_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE" "$COMPLETION_FILE"
@@ -550,6 +614,23 @@ apply_cli_language() {
   fi
 }
 
+parse_bool_flag() {
+  local name="$1" value="$2"
+  case "$value" in
+    1|yes|true|on) printf '1' ;;
+    0|no|false|off) printf '0' ;;
+    *) die "Invalid $name value '$value'. Use 1/on or 0/off." ;;
+  esac
+}
+
+normalize_hex_color() {
+  local label="$1" value="${2#\#}"
+  if ! [[ "$value" =~ ^[0-9A-Fa-f]{6}$ ]]; then
+    die "Invalid $label value '$2'. Use 6 hex digits, for example 76B900."
+  fi
+  printf '%s' "$value" | tr 'a-f' 'A-F'
+}
+
 valid_profile_name() {
   case "$1" in
     ""|*[!A-Za-z0-9._-]*) return 1 ;;
@@ -596,6 +677,11 @@ show_status_json() {
 if [ "$MODE" = "version" ]; then
   printf 'nvidia-overlay %s\n' "$VERSION"
   exit 0
+fi
+
+if [ "$MODE" = "test" ]; then
+  run_overlay_test
+  exit $?
 fi
 
 if [ "$MODE" = "toggle" ]; then
@@ -723,11 +809,70 @@ fi
 apply_cli_language
 
 if [ -n "$CLI_SEPARATORS" ]; then
-  case "$CLI_SEPARATORS" in
-    1|yes|true|on) SHOW_SEPARATORS="1" ;;
-    0|no|false|off) SHOW_SEPARATORS="0" ;;
-    *) die "Invalid --separators value '$CLI_SEPARATORS'. Use 1/on or 0/off." ;;
+  SHOW_SEPARATORS="$(parse_bool_flag --separators "$CLI_SEPARATORS")"
+fi
+if [ -n "$CLI_SHOW_LABELS" ]; then
+  SHOW_LABELS="$(parse_bool_flag --show-labels "$CLI_SHOW_LABELS")"
+fi
+if [ -n "$CLI_DESKTOP_OVERLAY" ]; then
+  DESKTOP_OVERLAY="$(parse_bool_flag --desktop-overlay "$CLI_DESKTOP_OVERLAY")"
+fi
+if [ -n "$CLI_STYLE" ]; then
+  case "$CLI_STYLE" in
+    clean|nvidia) STYLE="$CLI_STYLE" ;;
+    *) die "Invalid style '$CLI_STYLE'. Valid: clean, nvidia" ;;
   esac
+fi
+if [ -n "$CLI_MONITOR" ]; then
+  if ! [[ "$CLI_MONITOR" =~ ^(primary|[0-9]+)$ ]]; then
+    die "Invalid --screen value '$CLI_MONITOR'. Valid: primary or a monitor number (0, 1, ...)"
+  fi
+  MONITOR="$CLI_MONITOR"
+fi
+if [ -n "$CLI_ACCENT" ]; then
+  ACCENT="$(normalize_hex_color --accent "$CLI_ACCENT")"
+fi
+if [ -n "$CLI_BG_COLOR" ]; then
+  BACKGROUND_COLOR="$(normalize_hex_color --background-color "$CLI_BG_COLOR")"
+fi
+if [ -n "$CLI_TEXT_COLOR" ]; then
+  TEXT_COLOR="$(normalize_hex_color --text-color "$CLI_TEXT_COLOR")"
+fi
+if [ -n "$CLI_BG_ALPHA" ]; then
+  if [ "$CLI_BG_ALPHA" != "auto" ] && ! [[ "$CLI_BG_ALPHA" =~ ^[0-9]+$ ]] || { [ "$CLI_BG_ALPHA" != "auto" ] && [ "$CLI_BG_ALPHA" -gt 100 ]; }; then
+    die "Invalid background alpha '$CLI_BG_ALPHA'. Use auto or a number 0-100."
+  fi
+  BACKGROUND_ALPHA="$CLI_BG_ALPHA"
+fi
+if [ -n "$CLI_ROUND_CORNERS" ]; then
+  if ! [[ "$CLI_ROUND_CORNERS" =~ ^[0-9]+$ ]] || [ "$CLI_ROUND_CORNERS" -gt 20 ]; then
+    die "Invalid corner radius '$CLI_ROUND_CORNERS'. Use 0-20."
+  fi
+  ROUND_CORNERS="$CLI_ROUND_CORNERS"
+fi
+if [ -n "$CLI_OUTLINE" ]; then
+  if ! [[ "$CLI_OUTLINE" =~ ^[0-9]+(\.[0-9]+)?$ ]] || ! awk -v v="$CLI_OUTLINE" 'BEGIN { exit !(v >= 0 && v <= 5) }'; then
+    die "Invalid outline thickness '$CLI_OUTLINE'. Use 0-5."
+  fi
+  OUTLINE_THICKNESS="$CLI_OUTLINE"
+fi
+if [ -n "$CLI_FONT_SIZE" ]; then
+  if ! [[ "$CLI_FONT_SIZE" =~ ^[0-9]+$ ]] || [ "$CLI_FONT_SIZE" -lt 8 ] || [ "$CLI_FONT_SIZE" -gt 64 ]; then
+    die "Invalid font size '$CLI_FONT_SIZE'. Use 8-64."
+  fi
+  FONT_SIZE="$CLI_FONT_SIZE"
+fi
+if [ -n "$CLI_OFFSET_X" ]; then
+  if ! [[ "$CLI_OFFSET_X" =~ ^[0-9]+$ ]] || [ "$CLI_OFFSET_X" -gt 5000 ]; then
+    die "Invalid offset-x '$CLI_OFFSET_X'. Use 0-5000."
+  fi
+  OFFSET_X="$CLI_OFFSET_X"
+fi
+if [ -n "$CLI_OFFSET_Y" ]; then
+  if ! [[ "$CLI_OFFSET_Y" =~ ^[0-9]+$ ]] || [ "$CLI_OFFSET_Y" -gt 5000 ]; then
+    die "Invalid offset-y '$CLI_OFFSET_Y'. Use 0-5000."
+  fi
+  OFFSET_Y="$CLI_OFFSET_Y"
 fi
 
 if [ -n "$CLI_POSITION" ]; then

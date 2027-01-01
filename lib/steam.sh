@@ -45,6 +45,10 @@ show_steam_help() {
 
 steam_python_bin() {
   local py=""
+  if [ -n "${NVIDIA_OVERLAY_PYTHON:-}" ] && [ -x "${NVIDIA_OVERLAY_PYTHON}" ]; then
+    printf '%s' "$NVIDIA_OVERLAY_PYTHON"
+    return 0
+  fi
   py="$(command -v nvidia-overlay-python 2>/dev/null || true)"
   if [ -z "$py" ] && [ -x "$HOME/.nix-profile/bin/nvidia-overlay-python" ]; then
     py="$HOME/.nix-profile/bin/nvidia-overlay-python"

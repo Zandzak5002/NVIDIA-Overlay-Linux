@@ -40,6 +40,18 @@ All notable changes to this project are documented in this file.
 - NixOS module `services.nvidia-overlay.settings` option and a Home Manager
   module (`homeManagerModules.default` / `homeManagerModules.nvidia-overlay`).
 - Automated GUI tests in `tests/gui-tests.py` and `tests/run-gui-tests.sh`.
+- Complete CLI control for all settings: `--style`, `--screen`,
+  `--show-labels`, `--desktop-overlay`, `--accent`, `--background-color`,
+  `--background-alpha`, `--text-color`, `--round-corners`, `--outline`,
+  `--font-size`, `--offset-x` and `--offset-y`.
+- `--test` mode that launches `vkcube`/`vkgears` with MangoHud for a few
+  seconds and verifies the overlay control socket.
+- Uninstall now automatically reverts Steam launch options recorded by
+  `--steam-apply` (use `--no-steam-revert` to keep them); `--no-minecraft`
+  is respected during uninstall too.
+- Doctor checks for `MANGOHUD_CONFIG`/`MANGOHUD_CONFIGFILE` conflicts,
+  `nvidia-settings`, mini monitor entry, bash completion and pending Steam
+  changes.
 
 - GTK3 single-window settings app (`settings-gui.py`) with tabs for Display,
   Statistics and Appearance, replacing the YAD dialogs.

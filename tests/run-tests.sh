@@ -15,11 +15,20 @@ for cmd in mangohud socat nvidia-overlay-python vkcube; do
   chmod 755 "$FAKEBIN/$cmd"
 done
 
+PY="${PYTHON:-}"
+if [ -z "$PY" ]; then
+  if command -v nvidia-overlay-python >/dev/null 2>&1; then
+    PY="$(command -v nvidia-overlay-python)"
+  elif command -v python3 >/dev/null 2>&1; then
+    PY="$(command -v python3)"
+  fi
+fi
+
 run_installer() {
   env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_DISPLAY \
     -u XDG_CURRENT_DESKTOP -u DESKTOP_SESSION -u NVIDIA_OVERLAY_DESKTOP \
     HOME="$TMPHOME" XDG_CONFIG_HOME="$TMPHOME/.config" XDG_DATA_HOME="$TMPHOME/.local/share" \
-    PATH="$FAKEBIN:$ROOT:$PATH" \
+    PATH="$FAKEBIN:$ROOT:$PATH" NVIDIA_OVERLAY_PYTHON="${PY:-}" \
     "$ROOT/install.sh" "$@"
 }
 
@@ -88,6 +97,28 @@ assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'METRICS="fps"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'LANGUAGE="nl"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'SHOW_SEPARATORS="0"'
 
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-desktop --desktop-overlay 1 --no-packages --style nvidia --background-color 101820 --background-alpha 42 --text-color FFEEDD --accent 00ff00 --round-corners 12 --outline 2.5 --font-size 22 --offset-x 30 --offset-y 15 --screen 1 --show-labels 1 --separators 1 --gpu-label TestGPU --pci-dev 0000:01:00.0 >/dev/null
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'STYLE="nvidia"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'BACKGROUND_COLOR="101820"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'BACKGROUND_ALPHA="42"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'TEXT_COLOR="FFEEDD"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'ACCENT="00FF00"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'ROUND_CORNERS="12"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'OUTLINE_THICKNESS="2.5"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'FONT_SIZE="22"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'MONITOR="1"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'DESKTOP_OVERLAY="1"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'GPU_PCI="0000:01:00.0"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'GPU_LABEL="TestGPU"'
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "background_alpha=0.42"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "background_color=101820"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "text_color=FFEEDD"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_color=00FF00"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "round_corners=12"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "text_outline_thickness=2.5"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_x=30"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_y=15"
+
 VERSION_OUT="$(run_installer --version)"
 case "$VERSION_OUT" in
   "nvidia-overlay "*) ;;
@@ -129,14 +160,6 @@ case "$DOCTOR_OUT" in
   *) fail "doctor did not print a summary" ;;
 esac
 
-PY="${PYTHON:-}"
-if [ -z "$PY" ]; then
-  if command -v nvidia-overlay-python >/dev/null 2>&1; then
-    PY="$(command -v nvidia-overlay-python)"
-  elif command -v python3 >/dev/null 2>&1; then
-    PY="$(command -v python3)"
-  fi
-fi
 if [ -n "$PY" ]; then
   "$PY" - "$ROOT/templates" "$TMPHOME/model-test.conf" <<'PY'
 import os
@@ -236,6 +259,36 @@ print("model tests ok")
 PY
 fi
 
+STEAM_APPS="$TMPHOME/.local/share/Steam/steamapps"
+STEAM_CONFIG="$TMPHOME/.local/share/Steam/userdata/123/config/localconfig.vdf"
+mkdir -p "$STEAM_APPS" "$(dirname "$STEAM_CONFIG")"
+printf '"AppState"\n{\n\t"appid"\t\t"730"\n\t"name"\t\t"Counter-Strike 2"\n}\n' > "$STEAM_APPS/appmanifest_730.acf"
+cat > "$STEAM_CONFIG" <<'EOF'
+"UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"730"
+					{
+						"LaunchOptions"		"-novid"
+					}
+				}
+			}
+		}
+	}
+}
+EOF
+if [ -n "$PY" ]; then
+  run_installer --steam-apply >/dev/null
+  assert_contains "$STEAM_CONFIG" "mangohud %command% -novid"
+fi
+
 run_installer --uninstall --yes --no-env --purge --no-packages >/dev/null
 assert_not_exists "$TMPHOME/.config/MangoHud/MangoHud.conf"
 assert_not_exists "$TMPHOME/.config/MangoHud/.generated-by-nvidia-overlay"
@@ -249,5 +302,11 @@ assert_not_exists "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-over
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
 assert_not_exists "$TMPHOME/.local/bin/nvidia-overlay"
 assert_not_exists "$TMPHOME/.local/bin/nvidia-overlay-run"
+if [ -n "$PY" ]; then
+  assert_contains "$STEAM_CONFIG" '"LaunchOptions"		"-novid"'
+  if grep -q 'mangohud' "$STEAM_CONFIG"; then
+    fail "uninstall did not revert Steam launch options"
+  fi
+fi
 
 printf 'All tests passed.\n'
