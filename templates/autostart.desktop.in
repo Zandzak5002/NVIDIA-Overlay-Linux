@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NVIDIA-overlay desktop
+Comment=Always-on-top performance overlay across the whole desktop
+Exec=@DESKTOP_LAUNCHER@
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

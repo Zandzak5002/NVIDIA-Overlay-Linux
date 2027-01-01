@@ -1,0 +1,9 @@
+#!/bin/sh
+# Managed by nvidia-overlay: start the optional always-on-top desktop overlay.
+SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/nvidia-overlay/settings.conf"
+if [ -f "$SETTINGS" ] && grep -q '^DESKTOP_OVERLAY="0"' "$SETTINGS" 2>/dev/null; then
+  exit 0
+fi
+export GDK_BACKEND=x11
+export DISPLAY="${DISPLAY:-:0}"
+exec "@OVERLAY_PYTHON@" "@OVERLAY_PY@"

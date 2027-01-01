@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NVIDIA-overlay on/off
+Exec=@TOGGLE_SH@
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=true
