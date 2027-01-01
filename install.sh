@@ -113,6 +113,7 @@ INSTALLED_INSTALLER="$INSTALLED_APP/install.sh"
 SETTINGS_DESKTOP="$DATA_HOME/applications/nvidia-overlay-settings.desktop"
 AUTOSTART_DESKTOP="$CONFIG_HOME/autostart/nvidia-overlay-desktop.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/nvidia-overlay.svg"
+ICON_PNG_FILE="$DATA_HOME/icons/hicolor/128x128/apps/nvidia-overlay.png"
 
 INTERACTIVE=0
 if [ "$ASSUME_YES" != "1" ] && [ -t 0 ] && [ -t 1 ]; then
@@ -168,6 +169,10 @@ install_script_files() {
   cp -a "$TEMPLATES_DIR/nvidia-overlay.svg" "$ICON_FILE.tmp.$$" \
     && chmod 644 "$ICON_FILE.tmp.$$" && mv "$ICON_FILE.tmp.$$" "$ICON_FILE" \
     || die "Could not write $ICON_FILE."
+  mkdir -p "$(dirname "$ICON_PNG_FILE")"
+  cp -a "$TEMPLATES_DIR/nvidia-overlay.png" "$ICON_PNG_FILE.tmp.$$" \
+    && chmod 644 "$ICON_PNG_FILE.tmp.$$" && mv "$ICON_PNG_FILE.tmp.$$" "$ICON_PNG_FILE" \
+    || die "Could not write $ICON_PNG_FILE."
   if have gtk-update-icon-cache; then
     gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
   fi
@@ -186,6 +191,7 @@ install_script_files() {
   ok "minecraft-wrapper.sh installed: $MC_WRAPPER"
   ok "Desktop overlay installed: $OVERLAY_PY"
   ok "Icon installed: $ICON_FILE"
+  ok "Icon (PNG) installed: $ICON_PNG_FILE"
   ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay settings)"
 }
 
@@ -266,7 +272,7 @@ show_status() {
   else
     warn "Graphical settings missing (run: $SCRIPT_DIR/install.sh --apply)"
   fi
-  if [ -f "$ICON_FILE" ]; then ok "Icon present: $ICON_FILE"; else warn "Icon missing"; fi
+  if [ -f "$ICON_FILE" ] && [ -f "$ICON_PNG_FILE" ]; then ok "Icons present: $ICON_FILE, $ICON_PNG_FILE"; else warn "Icon missing"; fi
   if [ -f "$ENV_D_FILE" ]; then ok "MANGOHUD=1 in $ENV_D_FILE"; else warn "No environment.d file"; fi
   if have systemctl && systemctl --user show-environment 2>/dev/null | grep -qx 'MANGOHUD=1'; then
     ok "MANGOHUD=1 active in the current session"
@@ -347,8 +353,8 @@ do_uninstall() {
   uninstall_minecraft
 
   rm -rf "$INSTALL_DIR"
-  rm -f "$SETTINGS_DESKTOP" "$ICON_FILE"
-  rmdir --ignore-fail-on-non-empty "$DATA_HOME/icons/hicolor/scalable/apps" 2>/dev/null || true
+  rm -f "$SETTINGS_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE"
+  rmdir --ignore-fail-on-non-empty "$DATA_HOME/icons/hicolor/scalable/apps" "$DATA_HOME/icons/hicolor/128x128/apps" 2>/dev/null || true
   if have gtk-update-icon-cache; then
     gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
   fi

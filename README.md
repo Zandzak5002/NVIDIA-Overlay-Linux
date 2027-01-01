@@ -318,6 +318,7 @@ nvidia-overlay/
 │   ├── settings-gui.sh
 │   ├── settings.desktop.in
 │   ├── nvidia-overlay.svg
+│   ├── nvidia-overlay.png
 │   └── kglobalaccel.desktop.in
 └── README.md
 ```

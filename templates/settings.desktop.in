@@ -4,6 +4,7 @@ Name=NVIDIA-overlay settings
 Comment=Change the position and statistics of the NVIDIA-overlay (HUD)
 Exec=@SETTINGS_GUI@
 Icon=nvidia-overlay
+StartupWMClass=yad
 Terminal=false
 Categories=Settings;Utility;
 Keywords=overlay;mangohud;nvidia;hud;fps;statistics;

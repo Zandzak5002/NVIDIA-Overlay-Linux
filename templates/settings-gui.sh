@@ -1,5 +1,6 @@
 #!/run/current-system/sw/bin/bash
 set -uo pipefail
+export GDK_BACKEND=x11
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$SCRIPT_DIR/app"
@@ -61,7 +62,8 @@ show_error() {
 
 show_form() {
   local pos_values m style_values desktop_checked labels_checked title icon
-  icon="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/nvidia-overlay.svg"
+  icon="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/128x128/apps/nvidia-overlay.png"
+  [ -f "$icon" ] || icon="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/nvidia-overlay.svg"
   [ -f "$icon" ] || icon="preferences-desktop-display"
   pos_values="$(position_combo_values "$form_position")"
   if [ "$form_style" = "nvidia" ]; then
