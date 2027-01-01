@@ -20,6 +20,7 @@ class Dropdown(Gtk.MenuButton):
         self._scroll.set_max_content_height(320)
         self._scroll.add(self._listbox)
         self._popover.add(self._scroll)
+        self._scroll.show_all()
         self.set_popover(self._popover)
         self.set_hexpand(True)
         content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -52,6 +53,7 @@ class Dropdown(Gtk.MenuButton):
         self._items.append((item_id, text, row))
         self._listbox.add(row)
         row.show_all()
+        self._listbox.show_all()
         if self._active < 0:
             self._active = 0
             self._update_label()
