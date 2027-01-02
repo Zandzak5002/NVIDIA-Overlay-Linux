@@ -17,6 +17,7 @@ TEMPLATES_DIR="$SCRIPT_DIR/templates"
 . "$SCRIPT_DIR/lib/desktop.sh"
 . "$SCRIPT_DIR/lib/steam.sh"
 . "$SCRIPT_DIR/lib/doctor.sh"
+. "$SCRIPT_DIR/lib/power.sh"
 
 usage() {
   cat <<'EOF'
@@ -49,6 +50,9 @@ Actions:
   --import FILE         Import settings from FILE and apply
   --json                With --status: print status as JSON
   --test                Run a quick MangoHud test with vkcube/vkgears
+  --power-setup         Install the root power-control helper and boot service (sudo)
+  --power-remove        Remove the root power-control helper and boot service (sudo)
+  --power-status        Show the GPU power limit and temperature-cap status
   --uninstall           Remove the overlay integration (packages are kept)
   --uninstall --purge   Remove the integration and packages added to your nix profile
   --no-steam-revert     With --uninstall: keep Steam launch options changed by --steam-apply
@@ -78,6 +82,8 @@ Settings (skip wizard questions; can be combined with --yes):
   --font-size N         Font size 8-64
   --offset-x N          Horizontal distance from edge in pixels
   --offset-y N          Vertical distance from edge in pixels
+  --power-limit PCT     Power limit percentage 50-100 (100 = default)
+  --temp-limit C        Software GPU temperature cap in degrees Celsius (0 = off)
   --gpu-label TEXT      Name in the HUD (default automatic, e.g. "RTX 4060")
   --pci-dev ADDRESS     PCI address of the NVIDIA GPU (default automatic)
   --no-shortcut         Do not configure the Alt+R shortcut
@@ -123,6 +129,8 @@ CLI_OUTLINE=""
 CLI_FONT_SIZE=""
 CLI_OFFSET_X=""
 CLI_OFFSET_Y=""
+CLI_POWER_LIMIT=""
+CLI_TEMP_LIMIT=""
 STEAM_REVERT=1
 JSON_OUT=0
 SHOW_SEPARATORS="1"
@@ -190,6 +198,13 @@ while [ $# -gt 0 ]; do
     --offset-y=*) CLI_OFFSET_Y="${1#*=}" ;;
     --no-steam-revert) STEAM_REVERT=0 ;;
     --test) MODE="test" ;;
+    --power-setup) MODE="power_setup" ;;
+    --power-remove) MODE="power_remove" ;;
+    --power-status) MODE="power_status" ;;
+    --power-limit) [ $# -ge 2 ] || die "--power-limit requires a value"; CLI_POWER_LIMIT="$2"; shift ;;
+    --power-limit=*) CLI_POWER_LIMIT="${1#*=}" ;;
+    --temp-limit) [ $# -ge 2 ] || die "--temp-limit requires a value"; CLI_TEMP_LIMIT="$2"; shift ;;
+    --temp-limit=*) CLI_TEMP_LIMIT="${1#*=}" ;;
     --position) [ $# -ge 2 ] || die "--position requires a value"; CLI_POSITION="$2"; shift ;;
     --position=*) CLI_POSITION="${1#*=}" ;;
     --preset) [ $# -ge 2 ] || die "--preset requires a value"; CLI_PRESET="$2"; shift ;;
@@ -211,8 +226,26 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-if [ "${EUID:-$(id -u)}" -eq 0 ]; then
-  die "Run this script as a normal user (without sudo)."
+if [ "$MODE" = "power_setup" ] || [ "$MODE" = "power_remove" ]; then
+  if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+    if have sudo; then
+      exec sudo -- "$0" "--${MODE//_/-}"
+    fi
+    die "Run this command with sudo: sudo nvidia-overlay --${MODE//_/-}"
+  fi
+  TARGET_USER="${SUDO_USER:-}"
+  case "$TARGET_USER" in
+    ""|root) die "Run this command via sudo from a normal user account." ;;
+  esac
+  TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+  [ -n "$TARGET_HOME" ] || die "Could not determine the home directory for $TARGET_USER."
+  export HOME="$TARGET_HOME"
+  unset XDG_CONFIG_HOME XDG_DATA_HOME
+  PATH="/run/current-system/sw/bin:/run/wrappers/bin:$PATH"
+else
+  if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+    die "Run this script as a normal user (without sudo)."
+  fi
 fi
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -458,6 +491,7 @@ show_status() {
   printf '  Preset:             %s\n' "$PRESET"
   printf '  Statistics:         %s\n' "$METRICS"
   printf '  GPU filter (pci_dev): %s   label: %s\n' "${GPU_PCI:-<none>}" "${GPU_LABEL:-<none>}"
+  printf '  Power limit:        %s%%   temperature cap: %s\u00b0C\n' "$POWER_LIMIT_PCT" "$TEMP_LIMIT_C"
   printf '  Settings file:      %s\n' "$SETTINGS_FILE"
 
   if [ -f "$MANGOHUD_CONF" ]; then
@@ -699,6 +733,8 @@ show_status_json() {
   printf '  "show_labels": %s,\n' "$([ "$SHOW_LABELS" = "1" ] && printf true || printf false)"
   printf '  "show_separators": %s,\n' "$([ "$SHOW_SEPARATORS" = "1" ] && printf true || printf false)"
   printf '  "monitor": "%s",\n' "$MONITOR"
+  printf '  "power_limit_pct": %s,\n' "$POWER_LIMIT_PCT"
+  printf '  "temp_limit_c": %s,\n' "$TEMP_LIMIT_C"
   printf '  "metrics": [%s],\n' "$metrics_json"
   printf '  "paths": {"mangohud_config": "%s", "settings_file": "%s", "toggle": "%s", "settings_gui": "%s", "command": "%s"}\n' "$(json_escape "$MANGOHUD_CONF")" "$(json_escape "$SETTINGS_FILE")" "$(json_escape "$TOGGLE_SH")" "$(json_escape "$SETTINGS_GUI")" "$(json_escape "$BIN_WRAPPER")"
   printf '}\n'
@@ -706,6 +742,23 @@ show_status_json() {
 
 if [ "$MODE" = "version" ]; then
   printf 'nvidia-overlay %s\n' "$VERSION"
+  exit 0
+fi
+
+if [ "$MODE" = "power_setup" ]; then
+  power_setup
+  exit $?
+fi
+
+if [ "$MODE" = "power_remove" ]; then
+  power_remove
+  exit $?
+fi
+
+if [ "$MODE" = "power_status" ]; then
+  load_settings
+  apply_cli_language
+  power_status
   exit 0
 fi
 
@@ -913,6 +966,18 @@ if [ -n "$CLI_OFFSET_Y" ]; then
   fi
   OFFSET_Y="$CLI_OFFSET_Y"
 fi
+if [ -n "$CLI_POWER_LIMIT" ]; then
+  if ! [[ "$CLI_POWER_LIMIT" =~ ^[0-9]+$ ]] || [ "$CLI_POWER_LIMIT" -lt 50 ] || [ "$CLI_POWER_LIMIT" -gt 100 ]; then
+    die "Invalid power limit '$CLI_POWER_LIMIT'. Use 50-100 (percentage of the default power limit)."
+  fi
+  POWER_LIMIT_PCT="$CLI_POWER_LIMIT"
+fi
+if [ -n "$CLI_TEMP_LIMIT" ]; then
+  if ! [[ "$CLI_TEMP_LIMIT" =~ ^[0-9]+$ ]] || [ "$CLI_TEMP_LIMIT" -gt 100 ]; then
+    die "Invalid temperature limit '$CLI_TEMP_LIMIT'. Use 0-100 (0 = off)."
+  fi
+  TEMP_LIMIT_C="$CLI_TEMP_LIMIT"
+fi
 
 if [ -n "$CLI_POSITION" ]; then
   is_valid_position "$CLI_POSITION" || die "Invalid position '$CLI_POSITION'. Valid: $POSITIONS"
@@ -981,6 +1046,7 @@ ensure_packages
 generate_mangohud_conf
 install_script_files
 save_settings
+power_apply_from_settings
 if [ "$DO_ENV" = "1" ]; then
   install_env
 fi

@@ -58,6 +58,8 @@ settings_defaults() {
   ROUND_CORNERS="4"
   OUTLINE_THICKNESS="1.0"
   FONT_SIZE="20"
+  POWER_LIMIT_PCT="100"
+  TEMP_LIMIT_C="0"
   OFFSET_X="12"
   OFFSET_Y="12"
   STYLE="clean"
@@ -177,6 +179,13 @@ validate_settings() {
     fi
   done
 
+  if ! [[ "$POWER_LIMIT_PCT" =~ ^[0-9]+$ ]] || [ "$POWER_LIMIT_PCT" -lt 50 ] || [ "$POWER_LIMIT_PCT" -gt 100 ]; then
+    POWER_LIMIT_PCT="100"
+  fi
+  if ! [[ "$TEMP_LIMIT_C" =~ ^[0-9]+$ ]] || [ "$TEMP_LIMIT_C" -gt 100 ]; then
+    TEMP_LIMIT_C="0"
+  fi
+
   METRICS="$(normalize_metrics "$METRICS" 2>/dev/null || printf '%s' "$METRICS_NVIDIA")"
   [ -n "$METRICS" ] || METRICS="$METRICS_NVIDIA"
 }
@@ -204,6 +213,8 @@ BACKGROUND_ALPHA="$BACKGROUND_ALPHA"
 TEXT_COLOR="$TEXT_COLOR"
 ROUND_CORNERS="$ROUND_CORNERS"
 OUTLINE_THICKNESS="$OUTLINE_THICKNESS"
+POWER_LIMIT_PCT="$POWER_LIMIT_PCT"
+TEMP_LIMIT_C="$TEMP_LIMIT_C"
 FONT_SIZE="$FONT_SIZE"
 OFFSET_X="$OFFSET_X"
 OFFSET_Y="$OFFSET_Y"

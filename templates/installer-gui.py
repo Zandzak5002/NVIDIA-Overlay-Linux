@@ -85,6 +85,10 @@ TEXT = {
         "text_color": "Text color",
         "round_corners": "Corner radius (0-20)",
         "outline_thickness": "Text outline thickness (NVIDIA style)",
+        "power_limit": "Power limit (%)",
+        "temp_limit": "Max GPU temperature (°C, 0 = off)",
+        "power_info": "Default {default} W; {pct}% = {target} W",
+        "power_info_setup": "Power control is set up separately with: sudo nvidia-overlay --power-setup",
         "font_size": "Font size (8-64)",
         "offset_x": "Horizontal distance from edge (px)",
         "offset_y": "Vertical distance from edge (px)",
@@ -105,6 +109,8 @@ TEXT = {
         "summary_text_color": "Text color",
         "summary_corners": "Corner radius",
         "summary_outline": "Outline thickness",
+        "summary_power": "Power limit",
+        "summary_temp": "Temperature cap",
         "summary_font": "Font size",
         "summary_offsets": "Offsets",
         "summary_gpu": "GPU",
@@ -173,6 +179,10 @@ TEXT = {
         "text_color": "Tekstkleur",
         "round_corners": "Hoekradius (0-20)",
         "outline_thickness": "Tekstrandikte (NVIDIA-stijl)",
+        "power_limit": "Powerlimiet (%)",
+        "temp_limit": "Max GPU-temperatuur (°C, 0 = uit)",
+        "power_info": "Standaard {default} W; {pct}% = {target} W",
+        "power_info_setup": "Powerbesturing wordt apart ingesteld met: sudo nvidia-overlay --power-setup",
         "font_size": "Lettergrootte (8-64)",
         "offset_x": "Horizontale afstand tot rand (px)",
         "offset_y": "Verticale afstand tot rand (px)",
@@ -193,6 +203,8 @@ TEXT = {
         "summary_text_color": "Tekstkleur",
         "summary_corners": "Hoekradius",
         "summary_outline": "Randdikte",
+        "summary_power": "Powerlimiet",
+        "summary_temp": "Temperatuurlimiet",
         "summary_font": "Lettergrootte",
         "summary_offsets": "Offsets",
         "summary_gpu": "GPU",
@@ -248,7 +260,8 @@ def detect_gpu():
     if pci:
         pci = gpu_monitor_normalize_pci(pci)
     label = short_gpu_label(name) if name else ""
-    return name, pci, label
+    default_limit = data.get("power_limit") if data else None
+    return name, pci, label, default_limit
 
 
 def gpu_monitor_normalize_pci(value):
@@ -324,7 +337,7 @@ class InstallerWindow(Gtk.Window):
         self.label_widgets = {}
         self.position_options = []
         self.monitor_options = []
-        self.gpu_name, self.gpu_pci, self.gpu_label = detect_gpu()
+        self.gpu_name, self.gpu_pci, self.gpu_label, self.default_power_limit = detect_gpu()
         if self.gpu_label:
             self.settings["GPU_LABEL"] = self.gpu_label
         if self.gpu_pci:
@@ -585,6 +598,20 @@ class InstallerWindow(Gtk.Window):
         grid.attach(self.make_label("gpu_pci"), 0, row, 1, 1)
         self.gpu_pci_entry = Gtk.Entry()
         grid.attach(self.gpu_pci_entry, 1, row, 1, 1)
+        row += 1
+        grid.attach(self.make_label("power_limit"), 0, row, 1, 1)
+        self.power_limit_spin = Gtk.SpinButton.new_with_range(50, 100, 1)
+        self.power_limit_spin.connect("value-changed", self.on_power_changed)
+        grid.attach(self.power_limit_spin, 1, row, 1, 1)
+        row += 1
+        grid.attach(self.make_label("temp_limit"), 0, row, 1, 1)
+        self.temp_limit_spin = Gtk.SpinButton.new_with_range(0, 100, 1)
+        self.temp_limit_spin.connect("value-changed", self.on_power_changed)
+        grid.attach(self.temp_limit_spin, 1, row, 1, 1)
+        row += 1
+        self.power_info_label = Gtk.Label(xalign=0)
+        self.power_info_label.set_line_wrap(True)
+        grid.attach(self.power_info_label, 0, row, 2, 1)
         box.pack_start(grid, False, False, 0)
         self.page_widgets.append(box)
         self.stack.add_named(box, "appearance")
@@ -720,8 +747,11 @@ class InstallerWindow(Gtk.Window):
         self.offset_y_spin.set_value(int(settings["OFFSET_Y"]))
         self.gpu_entry.set_text(settings.get("GPU_LABEL", ""))
         self.gpu_pci_entry.set_text(settings.get("GPU_PCI", ""))
+        self.power_limit_spin.set_value(int(settings["POWER_LIMIT_PCT"]))
+        self.temp_limit_spin.set_value(int(settings["TEMP_LIMIT_C"]))
         self.color_button.set_sensitive(settings["STYLE"] == "nvidia")
         self.updating = False
+        self.update_power_info()
 
     def retranslate(self):
         self.set_title(self.t("window_title"))
@@ -826,6 +856,23 @@ class InstallerWindow(Gtk.Window):
     def on_simple_changed(self, widget):
         pass
 
+    def on_power_changed(self, spin):
+        self.update_power_info()
+
+    def update_power_info(self):
+        if self.power_limit_spin is None or self.temp_limit_spin is None:
+            return
+        pct = int(self.power_limit_spin.get_value())
+        temp = int(self.temp_limit_spin.get_value())
+        text = ""
+        if self.default_power_limit:
+            target = int(self.default_power_limit * pct / 100.0 + 0.5)
+            text = self.t("power_info", default=f"{self.default_power_limit:.0f}", pct=pct, target=target)
+        if pct < 100 or temp > 0:
+            extra = self.t("power_info_setup")
+            text = (text + "\n" if text else "") + extra
+        self.power_info_label.set_text(text)
+
     def current_metrics(self):
         return [metric for metric in model.ALL_METRICS if self.metric_checks[metric].get_active()]
 
@@ -852,6 +899,8 @@ class InstallerWindow(Gtk.Window):
                 "FONT_SIZE": str(int(self.font_spin.get_value())),
                 "OFFSET_X": str(int(self.offset_x_spin.get_value())),
                 "OFFSET_Y": str(int(self.offset_y_spin.get_value())),
+                "POWER_LIMIT_PCT": str(int(self.power_limit_spin.get_value())),
+                "TEMP_LIMIT_C": str(int(self.temp_limit_spin.get_value())),
                 "GPU_LABEL": self.gpu_entry.get_text().strip(),
                 "GPU_PCI": self.gpu_pci_entry.get_text().strip(),
             }
@@ -886,6 +935,8 @@ class InstallerWindow(Gtk.Window):
         args += ["--gpu-label", settings["GPU_LABEL"]]
         if settings.get("GPU_PCI"):
             args += ["--pci-dev", settings["GPU_PCI"]]
+        args += ["--power-limit", settings["POWER_LIMIT_PCT"]]
+        args += ["--temp-limit", settings["TEMP_LIMIT_C"]]
         return args
 
     def update_summary(self):
@@ -908,6 +959,8 @@ class InstallerWindow(Gtk.Window):
             f"{self.t('summary_outline')}: {settings['OUTLINE_THICKNESS']}",
             f"{self.t('summary_font')}: {settings['FONT_SIZE']}",
             f"{self.t('summary_offsets')}: {settings['OFFSET_X']} / {settings['OFFSET_Y']} px",
+            f"{self.t('summary_power')}: {settings['POWER_LIMIT_PCT']}%",
+            f"{self.t('summary_temp')}: {settings['TEMP_LIMIT_C']} °C",
             f"{self.t('summary_gpu')}: {settings['GPU_LABEL'] or '-'}",
             f"{self.t('summary_gpu_pci')}: {settings['GPU_PCI'] or '-'}",
         ]

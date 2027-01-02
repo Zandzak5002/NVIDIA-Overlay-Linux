@@ -1,0 +1,71 @@
+#!/bin/sh
+set -u
+
+PATH=/run/current-system/sw/bin:/run/wrappers/bin:/usr/bin:/bin
+POWER_CONF="@POWER_CONF@"
+NVSMI="@NVSMI@"
+
+log() {
+  printf '%s\n' "$*"
+}
+
+last_base=""
+effective=""
+while true; do
+  if [ ! -f "$POWER_CONF" ]; then
+    sleep 2
+    continue
+  fi
+  ENABLED="$(sed -n 's/^ENABLED="\([^"]*\)"$/\1/p' "$POWER_CONF" | head -n1)"
+  [ "$ENABLED" = "1" ] || exit 0
+  PCI="$(sed -n 's/^GPU_PCI="\([^"]*\)"$/\1/p' "$POWER_CONF" | head -n1)"
+  PCT="$(sed -n 's/^POWER_LIMIT_PCT="\([^"]*\)"$/\1/p' "$POWER_CONF" | head -n1)"
+  TEMP_LIMIT="$(sed -n 's/^TEMP_LIMIT_C="\([^"]*\)"$/\1/p' "$POWER_CONF" | head -n1)"
+  case "$PCT" in ''|*[!0-9]*) sleep 2; continue ;; esac
+  case "$TEMP_LIMIT" in ''|*[!0-9]*) sleep 2; continue ;; esac
+  [ -n "$PCI" ] || { sleep 2; continue; }
+  INFO="$("$NVSMI" -i "$PCI" --query-gpu=temperature.gpu,power.limit,power.default_limit,power.min_limit,power.max_limit --format=csv,noheader,nounits 2>/dev/null | head -n1 || true)"
+  if [ -z "$INFO" ]; then
+    sleep 2
+    continue
+  fi
+  IFS=',' read -r TEMP CURRENT DEF MIN MAX <<EOF
+$INFO
+EOF
+  TEMP_I="$(awk -v v="$TEMP" 'BEGIN { printf "%d", int(v) }')"
+  CURRENT_I="$(awk -v v="$CURRENT" 'BEGIN { printf "%d", int(v + 0.5) }')"
+  BASE_I="$(awk -v d="$DEF" -v lo="$MIN" -v hi="$MAX" -v p="$PCT" 'BEGIN { b = int(d * p / 100 + 0.5); l = int(lo + 0.999); h = int(hi); if (b < l) b = l; if (b > h) b = h; printf "%d", b }')"
+  MIN_I="$(awk -v lo="$MIN" 'BEGIN { printf "%d", int(lo + 0.999) }')"
+  STEP_I="$(awk -v d="$DEF" 'BEGIN { s = int(d * 0.05 + 0.5); if (s < 2) s = 2; printf "%d", s }')"
+  if [ "$BASE_I" != "$last_base" ] || [ -z "$effective" ]; then
+    effective="$BASE_I"
+    last_base="$BASE_I"
+  fi
+  if [ "$TEMP_LIMIT" -gt 0 ]; then
+    if [ "$TEMP_I" -ge "$TEMP_LIMIT" ]; then
+      NEW=$((effective - STEP_I))
+      [ "$NEW" -lt "$MIN_I" ] && NEW="$MIN_I"
+      effective="$NEW"
+    elif [ "$TEMP_I" -le $((TEMP_LIMIT - 3)) ] && [ "$effective" -lt "$BASE_I" ]; then
+      NEW=$((effective + STEP_I))
+      [ "$NEW" -gt "$BASE_I" ] && NEW="$BASE_I"
+      effective="$NEW"
+    fi
+  else
+    effective="$BASE_I"
+  fi
+  if [ "$effective" -lt "$MIN_I" ]; then
+    effective="$MIN_I"
+  fi
+  if [ "$effective" -gt "$BASE_I" ]; then
+    effective="$BASE_I"
+  fi
+  if [ "$effective" -ne "$CURRENT_I" ]; then
+    if "$NVSMI" -i "$PCI" -pl "$effective" >/dev/null 2>&1; then
+      log "power limit: ${effective}W (temp ${TEMP_I}C, target ${TEMP_LIMIT}C, base ${BASE_I}W)"
+    else
+      log "failed to set power limit: ${effective}W"
+    fi
+  fi
+  sleep 2
+done

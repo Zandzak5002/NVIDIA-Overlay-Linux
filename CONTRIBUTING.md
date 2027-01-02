@@ -20,6 +20,7 @@ Run the local checks:
 ./tests/check.sh
 ./tests/run-tests.sh
 ./tests/run-gui-tests.sh
+./tests/test-power-control.sh
 ```
 
 `tests/check.sh` validates shell syntax, Python compilation, shellcheck (when
@@ -28,9 +29,11 @@ installed), `nix flake check` and the GUI tests (set
 the installer in a temporary home directory and checks configuration
 generation, settings handling, profiles, export/import, reset, doctor output,
 steam config handling, uninstall and the settings model.
-`tests/run-gui-tests.sh` opens the GTK window (using `xvfb-run` when no
-display is available) and checks the settings UI, profiles, language switch,
-GPU monitor sampling and CSV export.
+`tests/run-gui-tests.sh` opens the GTK windows (using `xvfb-run` when no
+display is available) and checks the settings UI, installer wizard, profiles,
+language switch, power controls, GPU monitor sampling, mini monitor and CSV
+export. `tests/test-power-control.sh` tests the power-limit helper and
+temperature-cap daemon with a fake `nvidia-smi` and `systemctl`.
 
 ## Manual testing
 

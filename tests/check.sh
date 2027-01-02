@@ -35,6 +35,8 @@ if command -v nix >/dev/null 2>&1; then
   nix --extra-experimental-features 'nix-command flakes' flake check
 fi
 
+"$ROOT/tests/test-power-control.sh"
+
 if [ "${NVIDIA_OVERLAY_SKIP_GUI:-0}" != "1" ]; then
   "$ROOT/tests/run-gui-tests.sh"
 fi

@@ -29,6 +29,7 @@ run_installer() {
     -u XDG_CURRENT_DESKTOP -u DESKTOP_SESSION -u NVIDIA_OVERLAY_DESKTOP \
     HOME="$TMPHOME" XDG_CONFIG_HOME="$TMPHOME/.config" XDG_DATA_HOME="$TMPHOME/.local/share" \
     PATH="$FAKEBIN:$ROOT:$PATH" NVIDIA_OVERLAY_PYTHON="${PY:-}" \
+    NVIDIA_OVERLAY_POWER_DIR="$TMPHOME/.power" \
     "$ROOT/install.sh" "$@"
 }
 
@@ -101,7 +102,7 @@ assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'METRICS="fps"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'LANGUAGE="nl"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'SHOW_SEPARATORS="0"'
 
-run_installer --yes --no-shortcut --no-minecraft --no-env --no-desktop --desktop-overlay 1 --no-packages --style nvidia --background-color 101820 --background-alpha 42 --text-color FFEEDD --accent 00ff00 --round-corners 12 --outline 2.5 --font-size 22 --offset-x 30 --offset-y 15 --screen 1 --show-labels 1 --separators 1 --gpu-label TestGPU --pci-dev 0000:01:00.0 >/dev/null
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-desktop --desktop-overlay 1 --no-packages --style nvidia --background-color 101820 --background-alpha 42 --text-color FFEEDD --accent 00ff00 --round-corners 12 --outline 2.5 --font-size 22 --offset-x 30 --offset-y 15 --screen 1 --show-labels 1 --separators 1 --power-limit 90 --temp-limit 80 --gpu-label TestGPU --pci-dev 0000:01:00.0 >/dev/null
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'STYLE="nvidia"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'BACKGROUND_COLOR="101820"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'BACKGROUND_ALPHA="42"'
@@ -114,6 +115,8 @@ assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'MONITOR="1"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'DESKTOP_OVERLAY="1"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'GPU_PCI="0000:01:00.0"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'GPU_LABEL="TestGPU"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'POWER_LIMIT_PCT="90"'
+assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'TEMP_LIMIT_C="80"'
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "background_alpha=0.42"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "background_color=101820"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "text_color=FFEEDD"
@@ -240,6 +243,8 @@ settings.update(
         "TEXT_COLOR": "ffeedd",
         "ROUND_CORNERS": "12",
         "OUTLINE_THICKNESS": "2.5",
+        "POWER_LIMIT_PCT": "90",
+        "TEMP_LIMIT_C": "80",
         "FONT_SIZE": "22",
         "OFFSET_X": "20",
         "OFFSET_Y": "10",
@@ -252,6 +257,8 @@ assert saved["BACKGROUND_ALPHA"] == "42"
 assert saved["TEXT_COLOR"] == "FFEEDD"
 assert saved["ROUND_CORNERS"] == "12"
 assert saved["OUTLINE_THICKNESS"] == "2.5"
+assert saved["POWER_LIMIT_PCT"] == "90"
+assert saved["TEMP_LIMIT_C"] == "80"
 loaded = model.parse_settings(sys.argv[2])
 assert loaded["LANGUAGE"] == "nl"
 assert loaded["POSITION"] == "bottom-center"

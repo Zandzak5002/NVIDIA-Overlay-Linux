@@ -56,7 +56,11 @@ assert settings["OUTLINE_THICKNESS"] == "2.5"
 assert settings["STYLE"] == "nvidia"
 window.update_preview()
 window.gpu_pci_entry.set_text("0000:01:00.0")
+window.power_limit_spin.set_value(90)
+window.temp_limit_spin.set_value(80)
 assert window.current_settings()["GPU_PCI"] == "0000:01:00.0"
+assert window.current_settings()["POWER_LIMIT_PCT"] == "90"
+assert window.current_settings()["TEMP_LIMIT_C"] == "80"
 
 window.language_combo.set_active_id("nl")
 pump()
@@ -145,6 +149,7 @@ installer.show_page(4)
 assert installer.summary_label.get_text().strip()
 args = installer.build_install_args(installer.current_settings())
 assert "--yes" in args and "--style" in args and "--background-alpha" in args
+assert "--power-limit" in args and "--temp-limit" in args
 assert installer_mod.find_installer().endswith("install.sh")
 installer.destroy()
 print("Installer GUI tests ok", flush=True)

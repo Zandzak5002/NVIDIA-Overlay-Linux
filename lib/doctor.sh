@@ -116,6 +116,25 @@ run_doctor() {
   if [ -f "$SETTINGS_DIR/steam-changes.json" ]; then
     doctor_ok "Steam launch options changed by --steam-apply (revert with --steam-revert)"
   fi
+  if [ -x "$POWER_HELPER_FILE" ]; then
+    doctor_ok "GPU power helper installed: $POWER_HELPER_FILE"
+    if have systemctl; then
+      if systemctl is-enabled --quiet "$POWER_SERVICE_NAME" 2>/dev/null; then
+        doctor_ok "Power service enabled at boot"
+      elif [ "${POWER_LIMIT_PCT:-100}" != "100" ] || [ "${TEMP_LIMIT_C:-0}" != "0" ]; then
+        doctor_warn "Power service not enabled at boot (run: sudo $BIN_WRAPPER --power-setup)"
+      else
+        doctor_ok "Power service disabled (not requested)"
+      fi
+      if systemctl is-active --quiet "$POWER_SERVICE_NAME" 2>/dev/null; then
+        doctor_ok "Power service active"
+      elif [ "${POWER_LIMIT_PCT:-100}" != "100" ] || [ "${TEMP_LIMIT_C:-0}" != "0" ]; then
+        doctor_warn "Power service not active (run: sudo $BIN_WRAPPER --power-setup)"
+      fi
+    fi
+  elif [ "${POWER_LIMIT_PCT:-100}" != "100" ] || [ "${TEMP_LIMIT_C:-0}" != "0" ]; then
+    doctor_warn "Power limit/temperature cap configured but helper missing; run: sudo $BIN_WRAPPER --power-setup"
+  fi
 
   local marker
   marker="$(dirname "$MANGOHUD_CONF")/.generated-by-nvidia-overlay"

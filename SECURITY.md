@@ -49,6 +49,22 @@ localconfig path, appid, game name and previous launch options. Use
 `MANGOHUD_CONFIGFILE` and `LD_LIBRARY_PATH` and executes `mangohud` with the
 arguments it receives. It does not require root.
 
+## GPU power control
+
+`sudo nvidia-overlay --power-setup` installs root-owned files under
+`/etc/nvidia-overlay/`, a systemd unit `/etc/systemd/system/nvidia-overlay-power.service`
+and a sudoers rule `/etc/sudoers.d/95-nvidia-overlay-power` allowing only the
+invoking user to run the root-owned helper without a password. The helper
+validates the action, power percentage, temperature limit and PCI address
+before writing `/etc/nvidia-overlay/power.conf`; it cannot run arbitrary
+commands. The root daemon only reads that root-owned config and calls
+`nvidia-smi` to query temperature/power limits and apply `-pl`. The settings
+file under the user's home is never sourced as root.
+
+The temperature cap is a software power-throttling mechanism, not a hardware
+thermal limit. `nvidia-overlay --power-remove` removes the helper, service,
+config and sudoers rule.
+
 ## GPU monitor
 
 The GPU Monitor reads statistics with `nvidia-smi`, reads fan RPM with

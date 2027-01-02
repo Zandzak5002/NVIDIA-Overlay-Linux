@@ -6,6 +6,20 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- GPU power limit setting (`POWER_LIMIT_PCT`, 50-100% of the default limit,
+  e.g. 90% = 63 W on a 70 W GPU) and a software GPU temperature cap
+  (`TEMP_LIMIT_C`, 0 = off), configurable in the settings app, the graphical
+  installer and via `--power-limit` / `--temp-limit`.
+- Persistent root power-control setup: `sudo nvidia-overlay --power-setup`
+  installs `/etc/nvidia-overlay/gpu-power-helper`, a root systemd service
+  `nvidia-overlay-power.service` enabled at boot, `/etc/nvidia-overlay/power.conf`
+  and a narrow sudoers rule. The service reapplies the stored power limit
+  after every reboot and dynamically lowers/restores it to enforce the
+  temperature cap with hysteresis. `--power-remove` removes everything and
+  `--power-status` shows configured/current values and service state.
+- `tests/test-power-control.sh` covers helper validation, applying/disabling
+  power limits, systemd enable/disable calls and the temperature-cap daemon.
+
 - Graphical installer wizard (`installer-gui.py`, `installer-gui.sh`,
   `nvidia-overlay --installer-gui` and app menu entry "NVIDIA-overlay
   installer") with language, GPU detection, layout, statistics, appearance,

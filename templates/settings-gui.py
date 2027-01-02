@@ -90,6 +90,10 @@ TEXT = {
         "text_color": "Text color",
         "round_corners": "Corner radius (0-20)",
         "outline_thickness": "Text outline thickness (NVIDIA style)",
+        "power_limit": "Power limit (%)",
+        "temp_limit": "Max GPU temperature (°C, 0 = off)",
+        "power_info": "Default {default} W; {pct}% = {target} W",
+        "power_info_setup": "Power control is not set up yet; run: sudo nvidia-overlay --power-setup",
         "font_size": "Font size (8-64)",
         "offset_x": "Horizontal distance from edge (px)",
         "offset_y": "Vertical distance from edge (px)",
@@ -254,6 +258,10 @@ TEXT = {
         "text_color": "Tekstkleur",
         "round_corners": "Hoekradius (0-20)",
         "outline_thickness": "Tekstrandikte (NVIDIA-stijl)",
+        "power_limit": "Powerlimiet (%)",
+        "temp_limit": "Max GPU-temperatuur (°C, 0 = uit)",
+        "power_info": "Standaard {default} W; {pct}% = {target} W",
+        "power_info_setup": "Powerbesturing is nog niet ingesteld; voer uit: sudo nvidia-overlay --power-setup",
         "font_size": "Lettergrootte (8-64)",
         "offset_x": "Horizontale afstand tot rand (px)",
         "offset_y": "Verticale afstand tot rand (px)",
@@ -602,6 +610,12 @@ class SettingsWindow(Gtk.Window):
         super().__init__(title="NVIDIA-overlay settings")
         self.settings = model.parse_settings(SETTINGS_FILE)
         self.language = self.settings["LANGUAGE"]
+        self.default_power_limit = None
+        try:
+            gpu_data = gpu_monitor.query_gpu(self.settings.get("GPU_PCI", ""))
+            self.default_power_limit = (gpu_data or {}).get("power_limit")
+        except Exception:
+            self.default_power_limit = None
         self.status_key = "status_ready"
         self.status_kwargs = {}
         self.applying = False
@@ -871,6 +885,23 @@ class SettingsWindow(Gtk.Window):
         self.outline_spin.set_digits(1)
         self.outline_spin.connect("value-changed", self.on_spin_changed)
         grid.attach(self.outline_spin, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("power_limit"), 0, row, 1, 1)
+        self.power_limit_spin = Gtk.SpinButton.new_with_range(50, 100, 1)
+        self.power_limit_spin.connect("value-changed", self.on_power_changed)
+        grid.attach(self.power_limit_spin, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("temp_limit"), 0, row, 1, 1)
+        self.temp_limit_spin = Gtk.SpinButton.new_with_range(0, 100, 1)
+        self.temp_limit_spin.connect("value-changed", self.on_power_changed)
+        grid.attach(self.temp_limit_spin, 1, row, 1, 1)
+        row += 1
+
+        self.power_info_label = Gtk.Label(xalign=0)
+        self.power_info_label.set_line_wrap(True)
+        grid.attach(self.power_info_label, 0, row, 2, 1)
         row += 1
 
         grid.attach(self.make_label("font_size"), 0, row, 1, 1)
@@ -1347,6 +1378,8 @@ class SettingsWindow(Gtk.Window):
         self.bg_alpha_spin.set_value(int(alpha))
         self.round_spin.set_value(int(settings["ROUND_CORNERS"]))
         self.outline_spin.set_value(float(settings["OUTLINE_THICKNESS"]))
+        self.power_limit_spin.set_value(int(settings["POWER_LIMIT_PCT"]))
+        self.temp_limit_spin.set_value(int(settings["TEMP_LIMIT_C"]))
         self.font_spin.set_value(int(settings["FONT_SIZE"]))
         self.offset_x_spin.set_value(int(settings["OFFSET_X"]))
         self.offset_y_spin.set_value(int(settings["OFFSET_Y"]))
@@ -1453,6 +1486,7 @@ class SettingsWindow(Gtk.Window):
         self.select_combo_id(self.language_combo, current["LANGUAGE"], [("en", "language_en"), ("nl", "language_nl")])
         self.color_button.set_sensitive(current["STYLE"] == "nvidia")
         self.updating = False
+        self.update_power_info()
         self.update_status_label()
 
     def update_status_label(self):
@@ -1493,6 +1527,8 @@ class SettingsWindow(Gtk.Window):
                 "TEXT_COLOR": text_color,
                 "ROUND_CORNERS": str(int(self.round_spin.get_value())),
                 "OUTLINE_THICKNESS": f"{float(self.outline_spin.get_value()):.1f}",
+                "POWER_LIMIT_PCT": str(int(self.power_limit_spin.get_value())),
+                "TEMP_LIMIT_C": str(int(self.temp_limit_spin.get_value())),
                 "FONT_SIZE": str(int(self.font_spin.get_value())),
                 "OFFSET_X": str(int(self.offset_x_spin.get_value())),
                 "OFFSET_Y": str(int(self.offset_y_spin.get_value())),
@@ -1727,6 +1763,23 @@ class SettingsWindow(Gtk.Window):
 
     def on_spin_changed(self, spin):
         self.update_preview()
+
+    def on_power_changed(self, spin):
+        self.update_power_info()
+
+    def update_power_info(self):
+        if self.power_limit_spin is None or self.temp_limit_spin is None:
+            return
+        pct = int(self.power_limit_spin.get_value())
+        temp = int(self.temp_limit_spin.get_value())
+        text = ""
+        if self.default_power_limit:
+            target = int(self.default_power_limit * pct / 100.0 + 0.5)
+            text = self.t("power_info", default=f"{self.default_power_limit:.0f}", pct=pct, target=target)
+        if (pct < 100 or temp > 0) and not os.path.isfile("/etc/nvidia-overlay/gpu-power-helper"):
+            extra = self.t("power_info_setup")
+            text = (text + "\n" if text else "") + extra
+        self.power_info_label.set_text(text)
 
     def on_simple_changed(self, widget):
         self.update_preview()
@@ -1997,6 +2050,12 @@ class MiniMonitorWindow(Gtk.Window):
         super().__init__(title="NVIDIA-overlay mini monitor")
         self.settings = model.parse_settings(SETTINGS_FILE)
         self.language = self.settings["LANGUAGE"]
+        self.default_power_limit = None
+        try:
+            gpu_data = gpu_monitor.query_gpu(self.settings.get("GPU_PCI", ""))
+            self.default_power_limit = (gpu_data or {}).get("power_limit")
+        except Exception:
+            self.default_power_limit = None
         self.monitor_latest = {}
         self.monitor_queue = queue.Queue()
         self.monitor_stop = threading.Event()

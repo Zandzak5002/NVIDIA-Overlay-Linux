@@ -92,6 +92,8 @@ def default_settings():
         "TEXT_COLOR": "FFFFFF",
         "ROUND_CORNERS": "4",
         "OUTLINE_THICKNESS": "1.0",
+        "POWER_LIMIT_PCT": "100",
+        "TEMP_LIMIT_C": "0",
         "FONT_SIZE": "20",
         "OFFSET_X": "12",
         "OFFSET_Y": "12",
@@ -198,6 +200,16 @@ def normalize_settings(values):
         settings["OUTLINE_THICKNESS"] = "1.0"
     if float(settings["OUTLINE_THICKNESS"]) > 5.0:
         settings["OUTLINE_THICKNESS"] = "5.0"
+    if not re.match(r"^[0-9]+$", settings["POWER_LIMIT_PCT"]):
+        settings["POWER_LIMIT_PCT"] = "100"
+    pct = int(settings["POWER_LIMIT_PCT"])
+    if pct < 50 or pct > 100:
+        settings["POWER_LIMIT_PCT"] = "100"
+    if not re.match(r"^[0-9]+$", settings["TEMP_LIMIT_C"]):
+        settings["TEMP_LIMIT_C"] = "0"
+    temp_limit = int(settings["TEMP_LIMIT_C"])
+    if temp_limit > 100:
+        settings["TEMP_LIMIT_C"] = "0"
     if not re.match(r"^[0-9]+$", settings["FONT_SIZE"]):
         settings["FONT_SIZE"] = "20"
     size = int(settings["FONT_SIZE"])
@@ -242,6 +254,8 @@ def render_settings(values):
         "TEXT_COLOR",
         "ROUND_CORNERS",
         "OUTLINE_THICKNESS",
+        "POWER_LIMIT_PCT",
+        "TEMP_LIMIT_C",
         "FONT_SIZE",
         "OFFSET_X",
         "OFFSET_Y",

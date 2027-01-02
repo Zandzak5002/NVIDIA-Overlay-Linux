@@ -58,6 +58,16 @@ the optional always-on-top desktop overlay.
   (in the Full preset and as checkboxes in the GUI).
 - **English and Dutch** interface in the settings window and installer
   (`--lang en|nl`).
+- **GPU power limit and temperature cap**: set a power limit percentage
+  (50-100% of the default limit, e.g. 90% = 63 W on a 70 W GPU) and a
+  software temperature cap in °C. A root systemd service monitors the GPU and
+  lowers the power limit stepwise when the temperature target is exceeded,
+  then restores it gradually. Settings are stored in
+  `/etc/nvidia-overlay/power.conf` and reapplied automatically at boot, so
+  they persist across reboots. One-time setup with
+  `sudo nvidia-overlay --power-setup`; no password needed afterwards.
+  GeForce drivers have no writable hardware temperature limit, so the
+  temperature cap works through dynamic power throttling.
 - **GPU Monitor** (task-manager style, in the settings app or `nvidia-overlay
   --monitor`): live cards and rolling graphs for GPU usage, VRAM usage,
   temperature (plus memory/limit temperatures when the driver reports them),
@@ -345,6 +355,8 @@ window with a live HUD preview and four tabs:
   - **Background color**, **background opacity** (0-100), **text color**,
     **corner radius** (0-20) and **text outline thickness** (0-5, NVIDIA
     style);
+  - **Power limit** (50-100% of the default power limit) and **Max GPU
+    temperature** (0 = off);
   - **Font size**;
   - **Horizontal distance** and **height / vertical distance** in pixels from
     the chosen edge (a higher height moves the HUD further down for top
@@ -355,8 +367,6 @@ window with a live HUD preview and four tabs:
 - **GPU Monitor**:
   - live summary cards for GPU usage, VRAM, temperature, power, fan speed
     (percentage and RPM), GPU clock, CPU and RAM;
-  - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed,
-    fan RPM, GPU clock, VRAM clock, CPU usage and RAM usage;
   - rolling graphs for GPU usage, VRAM usage, temperature, power, fan speed,
     fan RPM, GPU clock, VRAM clock, CPU usage and RAM usage;
   - GPU process list with PID, type, process name, GPU %, MEM % and VRAM in
@@ -417,6 +427,8 @@ BACKGROUND_ALPHA="auto"
 TEXT_COLOR="FFFFFF"
 ROUND_CORNERS="4"
 OUTLINE_THICKNESS="1.0"
+POWER_LIMIT_PCT="100"
+TEMP_LIMIT_C="0"
 FONT_SIZE="20"
 OFFSET_X="12"
 OFFSET_Y="12"
@@ -445,6 +457,8 @@ OFFSET_Y="12"
 - `BACKGROUND_ALPHA`: `auto` (0 for clean, 55 for nvidia) or 0-100.
 - `ROUND_CORNERS`: corner radius 0-20 for the HUD/desktop overlay.
 - `OUTLINE_THICKNESS`: text outline thickness 0-5 for the NVIDIA style.
+- `POWER_LIMIT_PCT`: GPU power limit percentage 50-100 (100 = default).
+- `TEMP_LIMIT_C`: software GPU temperature cap in °C (0 = off).
 - `FONT_SIZE`, `OFFSET_X`, `OFFSET_Y`: font size and distance from the chosen
   edge in pixels.
 
@@ -474,6 +488,7 @@ CLI examples:
 nvidia-overlay --yes --position top-right --preset minimal
 nvidia-overlay --yes --preset fps --separators 0
 nvidia-overlay --yes --style nvidia --background-alpha 55 --round-corners 6 --show-labels 1
+nvidia-overlay --yes --power-limit 90 --temp-limit 80
 nvidia-overlay --test
 nvidia-overlay --installer-gui
 nvidia-overlay --gui
@@ -531,6 +546,9 @@ nvidia-overlay --yes --lang nl --position bottom-left --metrics "fps,fps_1pct,gp
 nvidia-overlay --status
 nvidia-overlay --status --json
 nvidia-overlay --doctor
+nvidia-overlay --power-status
+nvidia-overlay --power-setup
+nvidia-overlay --power-remove
 nvidia-overlay --test
 nvidia-overlay --toggle
 nvidia-overlay --version
@@ -540,8 +558,10 @@ nvidia-overlay --uninstall --no-steam-revert
 ```
 
 `--status` shows GPU, settings, overlay sockets and shortcut; `--status
---json` prints the same information as JSON. `--toggle` toggles the overlay
-like Alt+R. `--test` starts `vkcube`/`vkgears` with MangoHud for about four
+--json` prints the same information as JSON. `--power-status` shows the
+configured power limit and temperature cap, the systemd service state, boot
+persistence and the current GPU power limit/temperature. `--toggle` toggles
+the overlay like Alt+R. `--test` starts `vkcube`/`vkgears` with MangoHud for about four
 seconds and verifies that the overlay opens its control socket (and prints
 the log on failure). `--doctor` runs a full diagnostic (GPU detection,
 commands, MangoHud config vs settings, `MANGOHUD_CONFIG`/`MANGOHUD_CONFIGFILE`
@@ -611,6 +631,7 @@ nvidia-overlay/
 ├── lib/
 │   ├── common.sh
 │   ├── i18n.sh
+│   ├── power.sh
 │   ├── gpu.sh
 │   ├── config.sh
 │   ├── packages.sh
@@ -623,6 +644,9 @@ nvidia-overlay/
 ├── templates/
 │   ├── MangoHud.conf.in
 │   ├── completion.bash
+│   ├── power-helper.sh.in
+│   ├── power-daemon.sh.in
+│   ├── power.service.in
 │   ├── toggle.sh.in
 │   ├── desktop-overlay.py
 │   ├── start-desktop-overlay.sh.in
@@ -648,6 +672,7 @@ nvidia-overlay/
 ├── tests/
 │   ├── check.sh
 │   ├── run-tests.sh
+│   ├── test-power-control.sh
 │   ├── run-gui-tests.sh
 │   └── gui-tests.py
 ├── docs/
@@ -685,6 +710,14 @@ nvidia-overlay/
 - Profiles are stored in `~/.config/nvidia-overlay/profiles/NAME.conf`.
   Steam changes are recorded in
   `~/.config/nvidia-overlay/steam-changes.json` for `--steam-revert`.
+- Power control is a root-owned helper (`/etc/nvidia-overlay/gpu-power-helper`),
+  a root systemd service (`nvidia-overlay-power.service`) and
+  `/etc/nvidia-overlay/power.conf`. The app updates the config through the
+  helper (allowed by a narrow sudoers rule) and the service reads it at boot
+  and every 2 seconds, applying the power limit and reducing it stepwise when
+  the temperature target is exceeded. Disabling both power limit (100%) and
+  temperature cap (0) restores the default power limit and disables the
+  service.
 - `control=mangohud-%p` in the MangoHud config opens an abstract Unix socket
   per game. `toggle.sh` sends `:hud;` to it and sends `SIGUSR1` to the desktop
   overlay, so everything toggles at once. This also works in native Wayland
@@ -730,6 +763,12 @@ nvidia-overlay/
   `nvidia-overlay --steam-revert`.
 - **Fan RPM shows N/A**: the driver or `nvidia-settings` does not report fan
   RPM on this system; the percentage from `nvidia-smi` still works.
+- **Power limit or temperature cap not applied**: run
+  `sudo ~/.local/bin/nvidia-overlay --power-setup` once. The helper and
+  systemd service live in `/etc/nvidia-overlay/` and
+  `/etc/systemd/system/nvidia-overlay-power.service`; remove them with
+  `sudo nvidia-overlay --power-remove`. Check `nvidia-overlay --power-status`
+  or `nvidia-overlay --doctor`.
 - **Profile/export issues**: run `nvidia-overlay --list-profiles`; settings
   files and profiles are plain `KEY="value"` files.
 - **Settings window or language**: run `nvidia-overlay --reconfigure --lang nl`
