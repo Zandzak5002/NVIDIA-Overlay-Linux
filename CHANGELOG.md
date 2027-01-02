@@ -123,6 +123,9 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Documented the Minecraft 26.4 Vulkan renderer semaphore-timeout crash and
+  the `preferredGraphicsBackend:"opengl"` workaround in the troubleshooting
+  section.
 - Persistent GPU power control on NixOS now uses the declarative
   `services.nvidia-overlay.powerControl` NixOS module options instead of
   writing to immutable `/etc/systemd/system` and `/etc/sudoers.d`. The module

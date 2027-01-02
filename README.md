@@ -799,6 +799,13 @@ nvidia-overlay/
   horizontal mode. Run `./install.sh --apply` so the installer installs the
   patched MangoHud (`mangohud-patched`), updates the user Vulkan layer
   override and regenerates `MangoHud.conf` with the correct signed offsets.
+- **Minecraft 26.4 crashes with a Vulkan semaphore timeout** (`6s timeout
+  reached when waiting for VK semaphore` in `VulkanCommandEncoder.submit`):
+  this is a bug in Minecraft's Vulkan renderer, not in the overlay. Set
+  `preferredGraphicsBackend:"opengl"` in the instance's `options.txt` (or
+  choose **Options -> Video Settings -> Graphics API -> Prefer OpenGL** and
+  restart the game). The OpenGL backend works with Sodium, Iris shaders,
+  Nvidium and MangoHud on native Wayland.
 - **Power limit or temperature cap not applied**: on NixOS add the
   `services.nvidia-overlay.powerControl` options to `/etc/nixos` (see
   "System-wide via `configuration.nix`"), run `sudo nixos-rebuild switch`, then
