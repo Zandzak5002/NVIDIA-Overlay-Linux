@@ -197,27 +197,22 @@ run_doctor() {
   fi
 
   if [ -x "$SETTINGS_GUI" ] && [ -f "$SETTINGS_DESKTOP" ]; then
-    doctor_ok "Graphical settings installed"
+    doctor_ok "Graphical app installed (app menu: NVIDIA-overlay)"
+    if grep -qx "Icon=$ICON_PNG_FILE" "$SETTINGS_DESKTOP" 2>/dev/null; then
+      doctor_ok "App menu icon points to the NVIDIA-overlay icon"
+    else
+      doctor_warn "App menu icon does not point to the NVIDIA-overlay icon; run install.sh --apply"
+    fi
   else
-    doctor_warn "Graphical settings missing (run install.sh --apply)"
-  fi
-  if [ -f "$SETTINGS_MONITOR_DESKTOP" ]; then
-    doctor_ok "GPU monitor entry installed"
-  else
-    doctor_warn "GPU monitor entry missing (run install.sh --apply)"
-  fi
-  if [ -f "$SETTINGS_MINI_DESKTOP" ]; then
-    doctor_ok "Mini monitor entry installed"
-  else
-    doctor_warn "Mini monitor entry missing (run install.sh --apply)"
+    doctor_warn "Graphical app missing (run install.sh --apply)"
   fi
   if [ -f "$COMPLETION_FILE" ]; then
     doctor_ok "Bash completion installed"
   else
     doctor_warn "Bash completion missing (run install.sh --apply)"
   fi
-  if [ -x "$INSTALLER_GUI" ] && [ -f "$SETTINGS_INSTALLER_DESKTOP" ]; then
-    doctor_ok "Graphical installer installed"
+  if [ -x "$INSTALLER_GUI" ]; then
+    doctor_ok "Graphical installer available inside the app"
   else
     doctor_warn "Graphical installer missing (run install.sh --apply)"
   fi

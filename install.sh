@@ -265,10 +265,7 @@ OVERLAY_PY="$INSTALL_DIR/desktop-overlay.py"
 DESKTOP_LAUNCHER="$INSTALL_DIR/start-desktop-overlay.sh"
 INSTALLED_APP="$INSTALL_DIR/app"
 INSTALLED_INSTALLER="$INSTALLED_APP/install.sh"
-SETTINGS_DESKTOP="$DATA_HOME/applications/nvidia-overlay-settings.desktop"
-SETTINGS_MONITOR_DESKTOP="$DATA_HOME/applications/nvidia-overlay-monitor.desktop"
-SETTINGS_MINI_DESKTOP="$DATA_HOME/applications/nvidia-overlay-mini.desktop"
-SETTINGS_INSTALLER_DESKTOP="$DATA_HOME/applications/nvidia-overlay-installer.desktop"
+SETTINGS_DESKTOP="$DATA_HOME/applications/nvidia-overlay.desktop"
 AUTOSTART_DESKTOP="$CONFIG_HOME/autostart/nvidia-overlay-desktop.desktop"
 COMPLETION_FILE="$DATA_HOME/bash-completion/completions/nvidia-overlay"
 MANGOHUD_LAYER_FILE="$CONFIG_HOME/vulkan/implicit_layer.d/MangoHud.x86_64.json"
@@ -383,24 +380,13 @@ install_script_files() {
 
   mkdir -p "$(dirname "$SETTINGS_DESKTOP")"
   tmp="$SETTINGS_DESKTOP.tmp.$$"
-  render_template "$TEMPLATES_DIR/settings.desktop.in" SETTINGS_GUI TOGGLE_SH > "$tmp" \
+  render_template "$TEMPLATES_DIR/app.desktop.in" SETTINGS_GUI ICON_PNG_FILE > "$tmp" \
     && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_DESKTOP" \
     || die "Could not write $SETTINGS_DESKTOP."
-
-  tmp="$SETTINGS_MONITOR_DESKTOP.tmp.$$"
-  render_template "$TEMPLATES_DIR/monitor.desktop.in" SETTINGS_GUI > "$tmp" \
-    && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_MONITOR_DESKTOP" \
-    || die "Could not write $SETTINGS_MONITOR_DESKTOP."
-
-  tmp="$SETTINGS_MINI_DESKTOP.tmp.$$"
-  render_template "$TEMPLATES_DIR/mini.desktop.in" SETTINGS_GUI > "$tmp" \
-    && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_MINI_DESKTOP" \
-    || die "Could not write $SETTINGS_MINI_DESKTOP."
-
-  tmp="$SETTINGS_INSTALLER_DESKTOP.tmp.$$"
-  render_template "$TEMPLATES_DIR/installer.desktop.in" INSTALLER_GUI > "$tmp" \
-    && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_INSTALLER_DESKTOP" \
-    || die "Could not write $SETTINGS_INSTALLER_DESKTOP."
+  rm -f "$DATA_HOME/applications/nvidia-overlay-settings.desktop" \
+        "$DATA_HOME/applications/nvidia-overlay-monitor.desktop" \
+        "$DATA_HOME/applications/nvidia-overlay-mini.desktop" \
+        "$DATA_HOME/applications/nvidia-overlay-installer.desktop"
 
   install_mangohud_layer || warn "Could not install the MangoHud Vulkan layer override."
 
@@ -416,10 +402,8 @@ install_script_files() {
   ok "Command installed: $BIN_WRAPPER"
   ok "Bash completion installed: $COMPLETION_FILE"
   ok "Launcher wrapper installed: $BIN_RUN"
-  ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay settings)"
-  ok "GPU monitor installed: $SETTINGS_MONITOR_DESKTOP (app menu: NVIDIA-overlay monitor)"
-  ok "Mini monitor installed: $SETTINGS_MINI_DESKTOP (app menu: NVIDIA-overlay mini monitor)"
-  ok "Graphical installer installed: $INSTALLER_GUI (app menu: NVIDIA-overlay installer)"
+  ok "Graphical settings installed: $SETTINGS_GUI (app menu: NVIDIA-overlay)"
+  ok "GPU monitor, mini monitor and installer are integrated in the app"
 }
 
 summary_metrics() {
@@ -505,22 +489,12 @@ show_status() {
   if [ -x "$TOGGLE_SH" ]; then ok "toggle.sh present"; else warn "toggle.sh missing"; fi
   if [ -x "$MC_WRAPPER" ]; then ok "Minecraft wrapper present"; else warn "Minecraft wrapper missing"; fi
   if [ -x "$SETTINGS_GUI" ] && [ -f "$SETTINGS_DESKTOP" ]; then
-    ok "Graphical settings present (app menu: NVIDIA-overlay settings)"
+    ok "Graphical app present (app menu: NVIDIA-overlay)"
   else
-    warn "Graphical settings missing (run: $SCRIPT_DIR/install.sh --apply)"
+    warn "Graphical app missing (run: $SCRIPT_DIR/install.sh --apply)"
   fi
-  if [ -f "$SETTINGS_MONITOR_DESKTOP" ]; then
-    ok "GPU monitor entry present (app menu: NVIDIA-overlay monitor)"
-  else
-    warn "GPU monitor entry missing (run: $SCRIPT_DIR/install.sh --apply)"
-  fi
-  if [ -f "$SETTINGS_MINI_DESKTOP" ]; then
-    ok "Mini monitor entry present (app menu: NVIDIA-overlay mini monitor)"
-  else
-    warn "Mini monitor entry missing (run: $SCRIPT_DIR/install.sh --apply)"
-  fi
-  if [ -x "$INSTALLER_GUI" ] && [ -f "$SETTINGS_INSTALLER_DESKTOP" ]; then
-    ok "Graphical installer present (app menu: NVIDIA-overlay installer)"
+  if [ -x "$INSTALLER_GUI" ]; then
+    ok "Graphical installer present (inside app: Installer...)"
   else
     warn "Graphical installer missing (run: $SCRIPT_DIR/install.sh --apply)"
   fi
@@ -620,7 +594,11 @@ do_uninstall() {
   fi
 
   rm -rf "$INSTALL_DIR"
-  rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$SETTINGS_MINI_DESKTOP" "$SETTINGS_INSTALLER_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE" "$COMPLETION_FILE"
+  rm -f "$SETTINGS_DESKTOP" "$DATA_HOME/applications/nvidia-overlay-settings.desktop" \
+        "$DATA_HOME/applications/nvidia-overlay-monitor.desktop" \
+        "$DATA_HOME/applications/nvidia-overlay-mini.desktop" \
+        "$DATA_HOME/applications/nvidia-overlay-installer.desktop" \
+        "$ICON_FILE" "$ICON_PNG_FILE" "$COMPLETION_FILE"
   if [ -f "$MANGOHUD_LAYER_FILE" ] && grep -q 'mangohud-.*-patched' "$MANGOHUD_LAYER_FILE" 2>/dev/null; then
     rm -f "$MANGOHUD_LAYER_FILE"
     rmdir --ignore-fail-on-non-empty "$(dirname "$MANGOHUD_LAYER_FILE")" "$CONFIG_HOME/vulkan" 2>/dev/null || true

@@ -84,15 +84,15 @@ the optional always-on-top desktop overlay.
   RAM, plus a GPU process list (PID, type, process, GPU %, MEM % and VRAM in
   MiB). Includes Pause/Resume, Reset graphs, Copy stats, Export CSV, a
   configurable refresh interval and separate fan RPM / VRAM clock graphs.
-  Also available as the app menu entry **"NVIDIA-overlay monitor"**.
-- **Graphical installer wizard**: `./installer-gui.sh` or `./install.sh
-  --installer-gui` (also in the app menu as **"NVIDIA-overlay installer"**)
-  walks through language, GPU detection, layout, statistics, appearance and a
-  review page, then runs the installer with a live log and offers shortcuts to
-  the settings app and GPU monitor. No terminal input required.
+  Open it from the **GPU Monitor** tab or with `nvidia-overlay --monitor`.
+- **Graphical installer wizard**: open it with the **Installer...** button in
+  the settings window, `./installer-gui.sh` or `./install.sh --installer-gui`.
+  It walks through language, GPU detection, layout, statistics, appearance and
+  a review page, then runs the installer with a live log and offers shortcuts
+  to the settings app and GPU monitor. No terminal input required.
 - **Mini monitor**: compact always-on-top window with GPU usage, temperature,
-  fan %/RPM, power, VRAM, clock, CPU and RAM plus two mini graphs. Open it from
-  the app menu entry **"NVIDIA-overlay mini monitor"** or with `nvidia-overlay
+  fan %/RPM, power, VRAM, clock, CPU and RAM plus two mini graphs. Open it with
+  the **Mini monitor** button in the GPU Monitor tab or with `nvidia-overlay
   --mini`; an "Always on top" checkbox is included.
 - Only the NVIDIA GPU is shown (the Intel/AMD iGPU is filtered out).
 - Automatic **Modrinth App / Minecraft** integration (including the sandboxed
@@ -363,7 +363,7 @@ Manual steps:
 
 ## Customizing (GUI)
 
-The easiest way is the application menu entry **"NVIDIA-overlay settings"**
+The easiest way is the single application menu entry **"NVIDIA-overlay"**
 (or `~/.local/share/nvidia-overlay/settings-gui.sh`). It opens one GTK3
 window using the normal GTK/KDE theme with simple muted section headings,
 subtle tab-fade and hover transitions, a live HUD preview and five tabs:
@@ -413,8 +413,8 @@ subtle tab-fade and hover transitions, a live HUD preview and five tabs:
     MiB (like a task manager for the GPU);
   - **Pause** / **Resume**, **Reset graphs**, **Copy stats** and **Export CSV**
     buttons, plus a refresh interval selector (1-10 seconds);
-  - Can also be opened directly with `nvidia-overlay --monitor` or the app
-    menu entry **"NVIDIA-overlay monitor"**.
+  - Can also be opened directly with `nvidia-overlay --monitor`; the toolbar
+    includes **Mini monitor** to open the compact window.
 
 On the **Display** tab you can also manage **profiles** (Default, Load,
 Save as..., Delete) and **Export.../Import...** settings files.
@@ -443,8 +443,10 @@ nvidia-overlay --reconfigure
 
 The first two open the graphical settings, `--monitor` opens it directly on
 the GPU Monitor tab, and the last two open the text wizard. `nvidia-overlay
---mini` opens the compact mini monitor window. The settings window also has a
-**Toggle HUD** button (same as Alt+R) and **Export.../Import...** buttons.
+--mini` opens the compact mini monitor window. The settings window also has
+**Toggle HUD** (same as Alt+R), **Export.../Import...**, **Installer...** and
+**Mini monitor** buttons, so everything is reachable from one app menu entry
+and one window.
 
 All settings are also stored in `~/.config/nvidia-overlay/settings.conf`:
 
@@ -701,10 +703,7 @@ nvidia-overlay/
 │   ├── gpu_monitor.py
 │   ├── dropdown.py
 │   ├── steam_config.py
-│   ├── settings.desktop.in
-│   ├── monitor.desktop.in
-│   ├── mini.desktop.in
-│   ├── installer.desktop.in
+│   ├── app.desktop.in
 │   ├── nvidia-overlay-cli.sh.in
 │   ├── run-wrapper.sh.in
 │   ├── nvidia-overlay.svg

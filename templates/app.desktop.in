@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NVIDIA-overlay
+Comment=HUD settings, GPU monitor, power limits and installer
+Exec=@SETTINGS_GUI@
+Icon=@ICON_PNG_FILE@
+StartupWMClass=nvidia-overlay
+Terminal=false
+Categories=Settings;Utility;
+Keywords=overlay;mangohud;nvidia;hud;fps;statistics;monitor;gpu;installer;

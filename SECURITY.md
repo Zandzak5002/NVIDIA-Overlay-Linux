@@ -17,7 +17,7 @@ inside your home directory:
 - `~/.config/autostart/nvidia-overlay-desktop.desktop` (only when the
   optional desktop overlay is enabled)
 - `~/.local/share/nvidia-overlay/`
-- `~/.local/share/applications/nvidia-overlay-settings.desktop`
+- `~/.local/share/applications/nvidia-overlay.desktop`
 - `~/.local/share/icons/hicolor/`
 - `~/.local/bin/nvidia-overlay`
 - the marked block in `~/.profile`

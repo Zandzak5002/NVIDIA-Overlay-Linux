@@ -49,7 +49,7 @@ TEXT = {
         "no_gpu": "No NVIDIA GPU detected automatically; you can set the GPU name and PCI address later.",
         "language": "Language",
         "installs_title": "What will be installed",
-        "installs_list": "MangoHud and the generated HUD configuration\nAlt+R shortcut for KDE Plasma or GNOME\nNVIDIA-overlay settings, GPU monitor and mini monitor\nModrinth App / Minecraft wrapper hook when present\nOptional desktop overlay (off by default)",
+        "installs_list": "MangoHud and the generated HUD configuration\nAlt+R shortcut for KDE Plasma or GNOME\nOne NVIDIA-overlay app with settings, GPU monitor and mini monitor\nModrinth App / Minecraft wrapper hook when present\nOptional desktop overlay (off by default)",
         "layout_title": "HUD layout",
         "layout_intro": "Choose where and how the HUD is shown.",
         "position": "Position",
@@ -143,7 +143,7 @@ TEXT = {
         "no_gpu": "Geen NVIDIA-GPU automatisch gedetecteerd; je kunt de GPU-naam en het PCI-adres later instellen.",
         "language": "Taal",
         "installs_title": "Wat er wordt geïnstalleerd",
-        "installs_list": "MangoHud en de gegenereerde HUD-configuratie\nAlt+R-sneltoets voor KDE Plasma of GNOME\nNVIDIA-overlay instellingen, GPU-monitor en mini-monitor\nModrinth App / Minecraft wrapper-hook indien aanwezig\nOptionele desktop-overlay (standaard uit)",
+        "installs_list": "MangoHud en de gegenereerde HUD-configuratie\nAlt+R-sneltoets voor KDE Plasma of GNOME\nEén NVIDIA-overlay-app met instellingen, GPU-monitor en mini-monitor\nModrinth App / Minecraft wrapper-hook indien aanwezig\nOptionele desktop-overlay (standaard uit)",
         "layout_title": "HUD-indeling",
         "layout_intro": "Kies waar en hoe de HUD wordt weergegeven.",
         "position": "Positie",
@@ -314,8 +314,8 @@ def list_monitors():
 
 class InstallerWindow(Gtk.Window):
     def __init__(self):
-        Gdk.set_program_class("nvidia-overlay-installer")
-        GLib.set_prgname("nvidia-overlay-installer")
+        Gdk.set_program_class("nvidia-overlay")
+        GLib.set_prgname("nvidia-overlay")
         super().__init__(title="NVIDIA-overlay installer")
         self.settings = model.default_settings()
         self.language = self.settings["LANGUAGE"]

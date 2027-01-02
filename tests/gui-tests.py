@@ -62,6 +62,8 @@ assert window.current_settings()["GPU_PCI"] == "0000:01:00.0"
 assert window.current_settings()["POWER_LIMIT_PCT"] == "90"
 assert window.current_settings()["TEMP_LIMIT_C"] == "80"
 assert window.notebook.get_tab_label_text(window.tabs["power"]) == "Power"
+assert window.installer_button.get_label() == "Installer..."
+assert window.mini_button.get_label() == "Mini monitor"
 assert window.current_groups() == ["fps", "gpu"]
 window.move_group("fps", 1)
 pump()
@@ -80,6 +82,8 @@ assert window.profile_save_button.get_label() == "Opslaan als..."
 assert window.monitor_export_button.get_label() == "CSV exporteren"
 assert window.notebook.get_tab_label_text(window.tabs["monitor"]) == "GPU-monitor"
 assert window.notebook.get_tab_label_text(window.tabs["power"]) == "Vermogen"
+assert window.installer_button.get_label() == "Installatie..."
+assert window.mini_button.get_label() == "Mini-monitor"
 window.language_combo.set_active_id("en")
 pump()
 assert window.get_title() == "NVIDIA-overlay settings"

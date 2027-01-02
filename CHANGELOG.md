@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- One app menu entry **NVIDIA-overlay** instead of separate settings, monitor,
+  mini monitor and installer entries; GPU Monitor is a tab, **Mini monitor**
+  is a toolbar button and **Installer...** opens the setup wizard from the
+  settings window. The desktop entry and windows use the app's own PNG icon
+  (absolute path) so the taskbar and Start menu show our icon instead of a
+  generic NVIDIA one.
 - Smooth settings window transitions: subtle fade-in when switching tabs,
   animated hover/focus transitions for buttons, tabs, checkboxes and inputs,
   and muted section headings for a cleaner modern look.

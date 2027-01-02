@@ -124,6 +124,9 @@ TEXT = {
         "save": "Save",
         "defaults": "Defaults",
         "open_config": "Open config folder",
+        "open_installer": "Installer...",
+        "open_mini": "Mini monitor",
+        "status_error_installer": "Could not start the installer wizard.",
         "close": "Close",
         "status_ready": "Change settings and press Save.",
         "status_saved": "Saved and applied.",
@@ -308,6 +311,9 @@ TEXT = {
         "save": "Opslaan",
         "defaults": "Standaardwaarden",
         "open_config": "Configuratiemap openen",
+        "open_installer": "Installatie...",
+        "open_mini": "Mini-monitor",
+        "status_error_installer": "Kon de installatiewizard niet starten.",
         "close": "Sluiten",
         "status_ready": "Pas instellingen aan en druk op Opslaan.",
         "status_saved": "Opgeslagen en toegepast.",
@@ -628,8 +634,8 @@ class GraphCard(Gtk.Box):
 
 class SettingsWindow(Gtk.Window):
     def __init__(self):
-        Gdk.set_program_class("nvidia-overlay-settings")
-        GLib.set_prgname("nvidia-overlay-settings")
+        Gdk.set_program_class("nvidia-overlay")
+        GLib.set_prgname("nvidia-overlay")
         super().__init__(title="NVIDIA-overlay settings")
         self.settings = model.parse_settings(SETTINGS_FILE)
         self.language = self.settings["LANGUAGE"]
@@ -679,6 +685,8 @@ class SettingsWindow(Gtk.Window):
         self.export_button = None
         self.import_button = None
         self.toggle_button = None
+        self.installer_button = None
+        self.mini_button = None
 
         self.set_default_size(940, 760)
         self.set_border_width(12)
@@ -751,6 +759,9 @@ class SettingsWindow(Gtk.Window):
         self.import_button = Gtk.Button()
         self.import_button.connect("clicked", self.on_import_settings)
         buttons.pack_start(self.import_button, False, False, 0)
+        self.installer_button = Gtk.Button()
+        self.installer_button.connect("clicked", self.on_open_installer)
+        buttons.pack_start(self.installer_button, False, False, 0)
         spacer = Gtk.Box()
         buttons.pack_start(spacer, True, True, 0)
         self.close_button = Gtk.Button()
@@ -1028,6 +1039,9 @@ class SettingsWindow(Gtk.Window):
         self.monitor_export_button = Gtk.Button()
         self.monitor_export_button.connect("clicked", self.on_export_csv)
         toolbar.pack_end(self.monitor_export_button, False, False, 0)
+        self.mini_button = Gtk.Button()
+        self.mini_button.connect("clicked", self.on_open_mini)
+        toolbar.pack_end(self.mini_button, False, False, 0)
         self.monitor_copy_button = Gtk.Button()
         self.monitor_copy_button.connect("clicked", self.on_copy_stats)
         toolbar.pack_end(self.monitor_copy_button, False, False, 0)
@@ -1572,6 +1586,10 @@ class SettingsWindow(Gtk.Window):
             self.profile_delete_button.set_label(self.t("profile_delete"))
             self.export_button.set_label(self.t("export_settings"))
             self.import_button.set_label(self.t("import_settings"))
+            if self.installer_button is not None:
+                self.installer_button.set_label(self.t("open_installer"))
+            if self.mini_button is not None:
+                self.mini_button.set_label(self.t("open_mini"))
             self.refresh_profiles(self.active_id(self.profile_combo))
         if self.monitor_info_label is not None and not self.monitor_latest:
             self.monitor_info_label.set_text(self.t("monitor_waiting"))
@@ -2124,6 +2142,25 @@ class SettingsWindow(Gtk.Window):
         except Exception:
             self.set_status("status_error_config")
 
+    def on_open_installer(self, button):
+        script = os.path.join(SCRIPT_DIR, "installer-gui.sh")
+        if not os.path.isfile(script):
+            self.set_status("status_error_installer")
+            return
+        try:
+            subprocess.Popen([script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            self.set_status("status_error_installer")
+
+    def on_open_mini(self, button):
+        script = os.path.join(SCRIPT_DIR, "settings-gui.sh")
+        if not os.path.isfile(script):
+            return
+        try:
+            subprocess.Popen([script, "--mini"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
     def on_close(self, button):
         if not self.applying:
             self.destroy()
@@ -2224,8 +2261,8 @@ class SettingsWindow(Gtk.Window):
 
 class MiniMonitorWindow(Gtk.Window):
     def __init__(self):
-        Gdk.set_program_class("nvidia-overlay-monitor")
-        GLib.set_prgname("nvidia-overlay-monitor")
+        Gdk.set_program_class("nvidia-overlay")
+        GLib.set_prgname("nvidia-overlay")
         super().__init__(title="NVIDIA-overlay mini monitor")
         self.settings = model.parse_settings(SETTINGS_FILE)
         self.language = self.settings["LANGUAGE"]

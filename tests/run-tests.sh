@@ -61,10 +61,7 @@ assert_file "$TMPHOME/.local/share/nvidia-overlay/settings-gui.py"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/settings_gui_model.py"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/gpu_monitor.py"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/app/install.sh"
-assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop"
-assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
-assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-mini.desktop"
-assert_file "$TMPHOME/.local/share/applications/nvidia-overlay-installer.desktop"
+assert_file "$TMPHOME/.local/share/applications/nvidia-overlay.desktop"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/installer-gui.py"
 assert_file "$TMPHOME/.local/share/nvidia-overlay/installer-gui.sh"
 assert_file "$TMPHOME/.local/share/bash-completion/completions/nvidia-overlay"
@@ -80,17 +77,19 @@ assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "position=top-left"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_text=RTX 3050"
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'SHOW_SEPARATORS="1"'
 assert_contains "$TMPHOME/.config/nvidia-overlay/settings.conf" 'LANGUAGE="en"'
-assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop" "StartupWMClass=nvidia-overlay-settings"
-assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop" "--monitor"
-assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-mini.desktop" "--mini"
-assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay-installer.desktop" "installer-gui.sh"
+assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay.desktop" "StartupWMClass=nvidia-overlay"
+assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay.desktop" "settings-gui.sh"
+assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay.desktop" "Icon=$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
+assert_contains "$TMPHOME/.local/share/applications/nvidia-overlay.desktop" "Name=NVIDIA-overlay"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "fps_metrics=0.01"
 
 if grep -qE '^[[:space:]]*#' "$TMPHOME/.config/MangoHud/MangoHud.conf" "$TMPHOME/.config/nvidia-overlay/settings.conf"; then
   fail "generated config files contain comments"
 fi
 
+printf '[Desktop Entry]\nName=old\n' > "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
 run_installer --apply --no-shortcut --no-minecraft --no-env --no-packages >/dev/null
+assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
 if ls "$TMPHOME/.config/MangoHud"/MangoHud.conf.bak* >/dev/null 2>&1; then
   fail "apply created a MangoHud backup"
 fi
@@ -322,10 +321,7 @@ assert_not_exists "$TMPHOME/.config/MangoHud/MangoHud.conf"
 assert_not_exists "$TMPHOME/.config/MangoHud/.generated-by-nvidia-overlay"
 assert_not_exists "$TMPHOME/.config/nvidia-overlay/settings.conf"
 assert_not_exists "$TMPHOME/.local/share/nvidia-overlay"
-assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-settings.desktop"
-assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-monitor.desktop"
-assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-mini.desktop"
-assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay-installer.desktop"
+assert_not_exists "$TMPHOME/.local/share/applications/nvidia-overlay.desktop"
 assert_not_exists "$TMPHOME/.local/share/bash-completion/completions/nvidia-overlay"
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 assert_not_exists "$TMPHOME/.local/share/icons/hicolor/128x128/apps/nvidia-overlay.png"
