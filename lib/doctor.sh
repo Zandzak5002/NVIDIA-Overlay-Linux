@@ -185,7 +185,7 @@ run_doctor() {
   else
     doctor_warn "MANGOHUD=1 not found in $ENV_D_FILE"
   fi
-  if have systemctl && systemctl --user show-environment 2>/dev/null | grep -qx 'MANGOHUD=1'; then
+  if have systemctl && systemctl --user show-environment 2>/dev/null | grep -x 'MANGOHUD=1' >/dev/null; then
     doctor_ok "MANGOHUD=1 active in the current session"
   else
     doctor_warn "MANGOHUD=1 not active in this session yet (log out and back in)"

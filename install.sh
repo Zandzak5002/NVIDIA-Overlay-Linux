@@ -528,7 +528,7 @@ show_status() {
   if [ -x "$BIN_WRAPPER" ]; then ok "Command present: $BIN_WRAPPER"; else warn "Command missing: $BIN_WRAPPER"; fi
   if [ -x "$BIN_RUN" ]; then ok "Launcher wrapper present: $BIN_RUN"; else warn "Launcher wrapper missing: $BIN_RUN"; fi
   if [ -f "$ENV_D_FILE" ]; then ok "MANGOHUD=1 in $ENV_D_FILE"; else warn "No environment.d file"; fi
-  if have systemctl && systemctl --user show-environment 2>/dev/null | grep -qx 'MANGOHUD=1'; then
+  if have systemctl && systemctl --user show-environment 2>/dev/null | grep -x 'MANGOHUD=1' >/dev/null; then
     ok "MANGOHUD=1 active in the current session"
   else
     info "MANGOHUD=1 not (yet) in the current session; active after logging in again"
