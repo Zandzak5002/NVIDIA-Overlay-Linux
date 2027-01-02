@@ -664,6 +664,7 @@ class SettingsWindow(Gtk.Window):
         self.monitor_latest = {}
         self.monitor_store = None
         self.monitor_timer_id = None
+        self._page_animation_id = None
         self.monitor_interval = 1.0
         self.pause_button = None
         self.monitor_reset_button = None
@@ -694,6 +695,12 @@ class SettingsWindow(Gtk.Window):
         css.load_from_data(
             b".monitor-card { background-color: rgba(128,128,128,0.10); border-radius: 8px; padding: 10px; }\n"
             b".graph-card { background-color: rgba(128,128,128,0.06); border-radius: 8px; padding: 8px; }\n"
+            b".nvo-section { color: alpha(@theme_fg_color, 0.62); }\n"
+            b"button { transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }\n"
+            b"notebook > header tab { transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }\n"
+            b"checkbutton check { transition: background-color 140ms ease, border-color 140ms ease; }\n"
+            b"entry, spinbutton, combobox button, menubutton { transition: border-color 140ms ease, box-shadow 140ms ease; }\n"
+            b"list row { transition: background-color 140ms ease; }\n"
         )
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
@@ -788,6 +795,7 @@ class SettingsWindow(Gtk.Window):
         label.set_xalign(0)
         label.set_margin_top(8)
         label.set_margin_bottom(2)
+        label.get_style_context().add_class("nvo-section")
         self.section_labels[key] = label
         return label
 
@@ -1125,6 +1133,36 @@ class SettingsWindow(Gtk.Window):
                 self.start_monitor()
         elif frame is not None:
             frame.show()
+        self.animate_page(page)
+
+    def animate_page(self, page):
+        if page is None:
+            return
+        if self._page_animation_id is not None:
+            GLib.source_remove(self._page_animation_id)
+            self._page_animation_id = None
+        try:
+            page.set_opacity(0.0)
+        except Exception:
+            return
+        steps = 8
+        state = {"step": 0}
+
+        def tick():
+            state["step"] += 1
+            progress = min(1.0, state["step"] / steps)
+            eased = 1.0 - (1.0 - progress) ** 3
+            try:
+                page.set_opacity(eased)
+            except Exception:
+                self._page_animation_id = None
+                return False
+            if progress >= 1.0:
+                self._page_animation_id = None
+                return False
+            return True
+
+        self._page_animation_id = GLib.timeout_add(16, tick)
 
     def start_monitor(self):
         if self.monitor_thread is not None and self.monitor_thread.is_alive():
@@ -1404,6 +1442,9 @@ class SettingsWindow(Gtk.Window):
         if self.monitor_timer_id is not None:
             GLib.source_remove(self.monitor_timer_id)
             self.monitor_timer_id = None
+        if self._page_animation_id is not None:
+            GLib.source_remove(self._page_animation_id)
+            self._page_animation_id = None
 
     def position_items(self):
         items = []

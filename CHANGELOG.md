@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Smooth settings window transitions: subtle fade-in when switching tabs,
+  animated hover/focus transitions for buttons, tabs, checkboxes and inputs,
+  and muted section headings for a cleaner modern look.
 - Simple native settings layout with bold section headings (General,
   Overlay, Colors, Layout, GPU, Power limits) and a neutral blue/cyan app
   icon instead of the green NVIDIA-style icon.

@@ -365,8 +365,8 @@ Manual steps:
 
 The easiest way is the application menu entry **"NVIDIA-overlay settings"**
 (or `~/.local/share/nvidia-overlay/settings-gui.sh`). It opens one GTK3
-window using the normal GTK/KDE theme with simple section headings, a live
-HUD preview and five tabs:
+window using the normal GTK/KDE theme with simple muted section headings,
+subtle tab-fade and hover transitions, a live HUD preview and five tabs:
 
 - **Display**:
   - **Position** of the HUD (top-left, top-right, bottom-left, bottom-right,
