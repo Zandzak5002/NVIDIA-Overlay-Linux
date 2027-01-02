@@ -6,9 +6,6 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Redesigned settings window with a dark NVIDIA-inspired theme, header with
-  app icon/title, card-based pages, pill-style navigation tabs, styled
-  buttons/inputs/checkboxes/popovers and compact HUD order rows.
 - Configurable HUD block order in **Settings -> Statistics** (`HUD order` with
   Up/Down buttons). `METRICS` order is now preserved by the model and CLI,
   and the generated MangoHud config uses `legacy_layout=0` with display
