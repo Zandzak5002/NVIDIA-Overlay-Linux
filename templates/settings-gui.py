@@ -18,9 +18,10 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -48,6 +49,8 @@ TEXT = {
     "en": {
         "window_title": "NVIDIA-overlay settings",
         "window_saved": "NVIDIA-overlay settings - saved",
+        "header_title": "NVIDIA-overlay",
+        "header_subtitle": "Performance HUD settings",
         "tab_display": "Display",
         "tab_statistics": "Statistics",
         "tab_appearance": "Appearance",
@@ -226,6 +229,8 @@ TEXT = {
     "nl": {
         "window_title": "NVIDIA-overlay instellingen",
         "window_saved": "NVIDIA-overlay instellingen - opgeslagen",
+        "header_title": "NVIDIA-overlay",
+        "header_subtitle": "Prestatie-HUD-instellingen",
         "tab_display": "Weergave",
         "tab_statistics": "Statistieken",
         "tab_appearance": "Uiterlijk",
@@ -657,8 +662,11 @@ class SettingsWindow(Gtk.Window):
         self.import_button = None
         self.toggle_button = None
 
-        self.set_default_size(940, 760)
-        self.set_border_width(12)
+        self.set_default_size(1020, 760)
+        self.set_border_width(0)
+        settings = Gtk.Settings.get_default()
+        if settings is not None:
+            settings.set_property("gtk-application-prefer-dark-theme", True)
         icon = find_icon()
         if icon:
             try:
@@ -667,18 +675,91 @@ class SettingsWindow(Gtk.Window):
                 pass
         self.connect("delete-event", self.on_delete)
         self.connect("destroy", self.on_window_destroy)
+        self.get_style_context().add_class("nvo-settings")
 
         css = Gtk.CssProvider()
-        css.load_from_data(
-            b".monitor-card { background-color: rgba(128,128,128,0.10); border-radius: 8px; padding: 10px; }\n"
-            b".graph-card { background-color: rgba(128,128,128,0.06); border-radius: 8px; padding: 8px; }\n"
-        )
+        css.load_from_data(b"""
+window.nvo-settings { background-color: #0d1218; color: #e8eef5; }
+window.nvo-settings label { color: #dbe5f0; }
+.nvo-root { background-color: #0d1218; }
+.nvo-header { background-color: #121922; border: 1px solid #213042; border-radius: 14px; padding: 10px 14px; }
+window.nvo-settings .nvo-header-title { font-size: 18px; font-weight: 800; color: #ffffff; }
+window.nvo-settings .nvo-header-subtitle { font-size: 12px; color: #90a1b5; }
+window.nvo-settings .nvo-header-badge { background-color: #76b900; color: #0c1300; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; }
+.nvo-page { background-color: #0d1218; }
+.nvo-card { background-color: #131b25; border: 1px solid #223043; border-radius: 14px; padding: 12px; }
+window.nvo-settings .nvo-label { color: #b9c7d8; }
+window.nvo-settings .nvo-muted { color: #8b9bb0; font-size: 12px; }
+window.nvo-settings .nvo-monitor-info { color: #dbe5f0; }
+.nvo-preview-box { background-color: #0a0f15; border: 1px solid #223043; border-radius: 14px; }
+window.nvo-settings .nvo-preview-title { color: #e8eef5; font-weight: 700; }
+window.nvo-settings .nvo-status { color: #8b9bb0; font-size: 12px; }
+.nvo-order-row { background-color: #0f1620; border: 1px solid #223043; border-radius: 8px; padding: 2px 6px; }
+.nvo-order-row button { padding: 2px 10px; font-size: 11px; }
+notebook { background-color: transparent; }
+notebook > header { background-color: #111821; border: 1px solid #223043; border-radius: 12px; padding: 4px; }
+notebook > header tab { background-color: transparent; background-image: none; border: none; box-shadow: none; color: #9aacc1; padding: 6px 14px; margin: 0 2px; border-radius: 8px; min-height: 0; }
+notebook > header tab:hover { background-color: #1a2532; color: #e8eef5; }
+notebook > header tab:checked { background-color: #233520; color: #c8f27a; box-shadow: inset 0 -2px 0 #76b900; }
+notebook > stack { background-color: transparent; }
+button { background-image: none; background-color: #1a2430; color: #e8eef5; border: 1px solid #2b3a4d; border-radius: 8px; padding: 6px 12px; box-shadow: none; text-shadow: none; min-height: 0; }
+button:hover { background-color: #223042; border-color: #3b4e66; }
+button:active { background-color: #131c26; }
+button:disabled { background-color: #131a22; border-color: #1d2936; color: #5d6d80; }
+button.suggested-action { background-color: #76b900; background-image: none; border-color: #8bd200; color: #0b1200; font-weight: 700; }
+button.suggested-action:hover { background-color: #86d000; }
+button.nvo-ghost { background-color: transparent; border-color: transparent; color: #9aacc1; }
+button.nvo-ghost:hover { background-color: #1a2532; color: #e8eef5; }
+entry, spinbutton, menubutton, combobox button { background-image: none; background-color: #0b1118; color: #e8eef5; border: 1px solid #2a394b; border-radius: 8px; box-shadow: none; min-height: 0; }
+entry:focus, spinbutton:focus, menubutton:focus { border-color: #76b900; }
+spinbutton entry { border: none; background-color: transparent; padding: 0; }
+spinbutton button { background-color: transparent; border: none; padding: 0 6px; min-width: 20px; }
+checkbutton { color: #d6e0ea; padding: 2px 4px; }
+checkbutton check { background-image: none; background-color: #0b1118; border: 1px solid #33465c; border-radius: 5px; color: #76b900; }
+checkbutton check:checked { background-color: #76b900; border-color: #76b900; color: #0b1200; }
+colorbutton button { padding: 3px; }
+popover { background-color: #131b25; border: 1px solid #2a394b; border-radius: 10px; }
+popover list { background-color: transparent; color: #e8eef5; }
+popover list row { padding: 2px 4px; border-radius: 6px; }
+popover list row:hover, popover list row:selected { background-color: #223042; }
+list { background-color: transparent; color: #e8eef5; }
+treeview { background-color: #0f1620; color: #e8eef5; }
+treeview:selected { background-color: #223042; }
+.monitor-card { background-color: #131b25; border: 1px solid #223043; border-radius: 12px; padding: 12px; }
+.graph-card { background-color: #0f1620; border: 1px solid #1e2b3b; border-radius: 12px; padding: 10px; }
+.mini-card { background-color: #131b25; border: 1px solid #223043; border-radius: 10px; padding: 8px; }
+""")
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
 
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        outer.set_border_width(12)
+        outer.get_style_context().add_class("nvo-root")
         self.add(outer)
+
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        header.get_style_context().add_class("nvo-header")
+        if icon:
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(icon, 44, 44)
+                header_icon = Gtk.Image.new_from_pixbuf(pixbuf)
+                header.pack_start(header_icon, False, False, 0)
+            except Exception:
+                pass
+        header_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self.header_title = Gtk.Label(label="NVIDIA-overlay", xalign=0)
+        self.header_title.get_style_context().add_class("nvo-header-title")
+        self.header_subtitle = Gtk.Label(label="", xalign=0)
+        self.header_subtitle.get_style_context().add_class("nvo-header-subtitle")
+        header_text.pack_start(self.header_title, False, False, 0)
+        header_text.pack_start(self.header_subtitle, False, False, 0)
+        header.pack_start(header_text, True, True, 0)
+        self.header_badge = Gtk.Label(label="HUD")
+        self.header_badge.get_style_context().add_class("nvo-header-badge")
+        self.header_badge.set_valign(Gtk.Align.CENTER)
+        header.pack_end(self.header_badge, False, False, 0)
+        outer.pack_start(header, False, False, 0)
 
         self.notebook = Gtk.Notebook()
         outer.pack_start(self.notebook, True, True, 0)
@@ -690,15 +771,18 @@ class SettingsWindow(Gtk.Window):
         self.build_monitor_page()
 
         preview_frame = Gtk.Frame()
+        preview_frame.set_shadow_type(Gtk.ShadowType.NONE)
         self.preview_frame = preview_frame
-        preview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        preview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         preview_box.set_border_width(8)
+        preview_box.get_style_context().add_class("nvo-preview-box")
         preview_title = Gtk.Label()
         preview_title.set_xalign(0)
         preview_title.set_markup("<b></b>")
+        preview_title.get_style_context().add_class("nvo-preview-title")
         self.preview_title = preview_title
         self.preview_area = Gtk.DrawingArea()
-        self.preview_area.set_size_request(-1, 96)
+        self.preview_area.set_size_request(-1, 78)
         self.preview_area.connect("draw", self.on_preview_draw)
         preview_box.pack_start(preview_title, False, False, 0)
         preview_box.pack_start(self.preview_area, True, True, 0)
@@ -707,6 +791,7 @@ class SettingsWindow(Gtk.Window):
         self.notebook.connect("switch-page", self.on_notebook_switch)
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        buttons.get_style_context().add_class("nvo-action-bar")
         self.open_button = Gtk.Button()
         self.open_button.connect("clicked", self.on_open_config)
         buttons.pack_start(self.open_button, False, False, 0)
@@ -725,6 +810,7 @@ class SettingsWindow(Gtk.Window):
         spacer = Gtk.Box()
         buttons.pack_start(spacer, True, True, 0)
         self.close_button = Gtk.Button()
+        self.close_button.get_style_context().add_class("nvo-ghost")
         self.close_button.connect("clicked", self.on_close)
         buttons.pack_start(self.close_button, False, False, 0)
         self.save_button = Gtk.Button()
@@ -737,6 +823,7 @@ class SettingsWindow(Gtk.Window):
         self.status_label = Gtk.Label()
         self.status_label.set_xalign(0)
         self.status_label.set_line_wrap(True)
+        self.status_label.get_style_context().add_class("nvo-status")
         outer.pack_start(self.status_label, False, False, 0)
 
         self.populate_from_settings(self.settings)
@@ -758,13 +845,24 @@ class SettingsWindow(Gtk.Window):
     def make_label(self, key):
         label = Gtk.Label()
         label.set_xalign(0)
+        label.get_style_context().add_class("nvo-label")
         self.label_widgets[key] = label
         return label
 
+    def add_card_page(self, key, content, title):
+        content.set_border_width(0)
+        content.get_style_context().add_class("nvo-card")
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page.get_style_context().add_class("nvo-page")
+        page.set_border_width(8)
+        page.pack_start(content, True, True, 0)
+        self.tabs[key] = page
+        self.notebook.append_page(page, Gtk.Label(label=title))
+
     def build_display_page(self):
         grid = Gtk.Grid()
-        grid.set_border_width(14)
-        grid.set_row_spacing(10)
+        grid.set_border_width(0)
+        grid.set_row_spacing(8)
         grid.set_column_spacing(12)
 
         row = 0
@@ -831,12 +929,11 @@ class SettingsWindow(Gtk.Window):
         grid.attach(self.separators_check, 0, row, 2, 1)
         self.label_widgets["show_separators"] = self.separators_check
 
-        self.tabs["display"] = grid
-        self.notebook.append_page(grid, Gtk.Label(label="Display"))
+        self.add_card_page("display", grid, "Display")
 
     def build_statistics_page(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_border_width(14)
+        box.set_border_width(0)
         grid = Gtk.Grid()
         grid.set_row_spacing(8)
         grid.set_column_spacing(24)
@@ -854,13 +951,12 @@ class SettingsWindow(Gtk.Window):
         self.order_list = Gtk.ListBox()
         self.order_list.set_selection_mode(Gtk.SelectionMode.NONE)
         box.pack_start(self.order_list, False, False, 0)
-        self.tabs["statistics"] = box
-        self.notebook.append_page(box, Gtk.Label(label="Statistics"))
+        self.add_card_page("statistics", box, "Statistics")
 
     def build_appearance_page(self):
         grid = Gtk.Grid()
-        grid.set_border_width(14)
-        grid.set_row_spacing(10)
+        grid.set_border_width(0)
+        grid.set_row_spacing(8)
         grid.set_column_spacing(12)
 
         row = 0
@@ -930,13 +1026,12 @@ class SettingsWindow(Gtk.Window):
         self.gpu_pci_entry.connect("changed", self.on_simple_changed)
         grid.attach(self.gpu_pci_entry, 1, row, 1, 1)
 
-        self.tabs["appearance"] = grid
-        self.notebook.append_page(grid, Gtk.Label(label="Appearance"))
+        self.add_card_page("appearance", grid, "Appearance")
 
     def build_power_page(self):
         grid = Gtk.Grid()
-        grid.set_border_width(14)
-        grid.set_row_spacing(10)
+        grid.set_border_width(0)
+        grid.set_row_spacing(8)
         grid.set_column_spacing(12)
 
         row = 0
@@ -954,20 +1049,21 @@ class SettingsWindow(Gtk.Window):
 
         self.power_info_label = Gtk.Label(xalign=0)
         self.power_info_label.set_line_wrap(True)
+        self.power_info_label.get_style_context().add_class("nvo-muted")
         grid.attach(self.power_info_label, 0, row, 2, 1)
 
-        self.tabs["power"] = grid
-        self.notebook.append_page(grid, Gtk.Label(label="Power"))
+        self.add_card_page("power", grid, "Power")
 
     def build_monitor_page(self):
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        box.set_border_width(12)
+        box.set_border_width(10)
 
         toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.monitor_info_label = Gtk.Label(xalign=0)
         self.monitor_info_label.set_line_wrap(True)
+        self.monitor_info_label.get_style_context().add_class("nvo-monitor-info")
         self.monitor_info_label.set_text(self.t("monitor_waiting"))
         toolbar.pack_start(self.monitor_info_label, True, True, 0)
         refresh_label = Gtk.Label()
@@ -1468,6 +1564,8 @@ class SettingsWindow(Gtk.Window):
     def retranslate(self):
         saved = self.status_key == "status_saved"
         self.set_title(self.t("window_saved") if saved else self.t("window_title"))
+        self.header_title.set_text(self.t("header_title"))
+        self.header_subtitle.set_text(self.t("header_subtitle"))
         self.notebook.set_tab_label_text(self.tabs["display"], self.t("tab_display"))
         self.notebook.set_tab_label_text(self.tabs["statistics"], self.t("tab_statistics"))
         self.notebook.set_tab_label_text(self.tabs["appearance"], self.t("tab_appearance"))
@@ -1557,8 +1655,11 @@ class SettingsWindow(Gtk.Window):
             row = Gtk.ListBoxRow()
             row.set_activatable(False)
             row.set_selectable(False)
+            row.get_style_context().add_class("nvo-order-row")
+            row.set_margin_top(1)
+            row.set_margin_bottom(1)
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            box.set_border_width(2)
+            box.set_border_width(1)
             label = Gtk.Label(label=self.t("order_group_" + group), xalign=0)
             box.pack_start(label, True, True, 0)
             up = Gtk.Button(label=self.t("order_up"))
