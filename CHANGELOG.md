@@ -6,6 +6,9 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Simple native settings layout with bold section headings (General,
+  Overlay, Colors, Layout, GPU, Power limits) and a neutral blue/cyan app
+  icon instead of the green NVIDIA-style icon.
 - Configurable HUD block order in **Settings -> Statistics** (`HUD order` with
   Up/Down buttons). `METRICS` order is now preserved by the model and CLI,
   and the generated MangoHud config uses `legacy_layout=0` with display

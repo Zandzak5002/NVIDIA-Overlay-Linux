@@ -97,6 +97,12 @@ TEXT = {
         "power_info": "Default {default} W; {pct}% = {target} W",
         "power_info_setup": "Power control is not set up yet; on NixOS enable services.nvidia-overlay.powerControl and run sudo nixos-rebuild switch, then sudo nvidia-overlay --power-setup.",
         "hud_order": "HUD order (blocks)",
+        "section_controls": "General",
+        "section_overlay": "Overlay",
+        "section_colors": "Colors",
+        "section_layout": "Layout",
+        "section_gpu": "GPU",
+        "section_power": "Power limits",
         "order_up": "Up",
         "order_down": "Down",
         "order_group_fps": "FPS",
@@ -274,6 +280,21 @@ TEXT = {
         "temp_limit": "Max GPU-temperatuur (°C, 0 = uit)",
         "power_info": "Standaard {default} W; {pct}% = {target} W",
         "power_info_setup": "Powerbesturing is nog niet ingesteld; zet op NixOS services.nvidia-overlay.powerControl aan en voer sudo nixos-rebuild switch uit, daarna sudo nvidia-overlay --power-setup.",
+        "hud_order": "HUD-volgorde (blokken)",
+        "section_controls": "Algemeen",
+        "section_overlay": "Overlay",
+        "section_colors": "Kleuren",
+        "section_layout": "Indeling",
+        "section_gpu": "GPU",
+        "section_power": "Vermogenslimieten",
+        "order_up": "Omhoog",
+        "order_down": "Omlaag",
+        "order_group_fps": "FPS",
+        "order_group_frametime_graph": "Frametime-grafiek",
+        "order_group_gpu": "GPU",
+        "order_group_vram": "VRAM",
+        "order_group_cpu": "CPU",
+        "order_group_ram": "RAM",
         "font_size": "Lettergrootte (8-64)",
         "offset_x": "Horizontale afstand tot rand (px)",
         "offset_y": "Verticale afstand tot rand (px)",
@@ -627,6 +648,7 @@ class SettingsWindow(Gtk.Window):
         self.metric_order = []
         self.order_list = None
         self.label_widgets = {}
+        self.section_labels = {}
         self.tabs = {}
         self.monitor_options = []
         self.position_options = []
@@ -698,7 +720,7 @@ class SettingsWindow(Gtk.Window):
         preview_title.set_markup("<b></b>")
         self.preview_title = preview_title
         self.preview_area = Gtk.DrawingArea()
-        self.preview_area.set_size_request(-1, 96)
+        self.preview_area.set_size_request(-1, 84)
         self.preview_area.connect("draw", self.on_preview_draw)
         preview_box.pack_start(preview_title, False, False, 0)
         preview_box.pack_start(self.preview_area, True, True, 0)
@@ -761,6 +783,14 @@ class SettingsWindow(Gtk.Window):
         self.label_widgets[key] = label
         return label
 
+    def make_section_label(self, key):
+        label = Gtk.Label()
+        label.set_xalign(0)
+        label.set_margin_top(8)
+        label.set_margin_bottom(2)
+        self.section_labels[key] = label
+        return label
+
     def build_display_page(self):
         grid = Gtk.Grid()
         grid.set_border_width(14)
@@ -768,6 +798,8 @@ class SettingsWindow(Gtk.Window):
         grid.set_column_spacing(12)
 
         row = 0
+        grid.attach(self.make_section_label("section_controls"), 0, row, 2, 1)
+        row += 1
         grid.attach(self.make_label("position"), 0, row, 1, 1)
         self.position_combo = Dropdown()
         self.position_combo.connect("changed", self.on_position_changed)
@@ -814,6 +846,8 @@ class SettingsWindow(Gtk.Window):
         grid.attach(profile_box, 1, row, 1, 1)
         row += 1
 
+        grid.attach(self.make_section_label("section_overlay"), 0, row, 2, 1)
+        row += 1
         self.desktop_check = Gtk.CheckButton()
         self.desktop_check.connect("toggled", self.on_simple_changed)
         grid.attach(self.desktop_check, 0, row, 2, 1)
@@ -846,10 +880,8 @@ class SettingsWindow(Gtk.Window):
             self.metric_checks[metric] = check
             grid.attach(check, index // 8, index % 8, 1, 1)
         box.pack_start(grid, False, False, 0)
-        order_title = Gtk.Label()
-        order_title.set_xalign(0)
-        order_title.set_margin_top(10)
-        self.label_widgets["hud_order"] = order_title
+        order_title = self.make_section_label("hud_order")
+        order_title.set_margin_top(12)
         box.pack_start(order_title, False, False, 0)
         self.order_list = Gtk.ListBox()
         self.order_list.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -864,6 +896,8 @@ class SettingsWindow(Gtk.Window):
         grid.set_column_spacing(12)
 
         row = 0
+        grid.attach(self.make_section_label("section_colors"), 0, row, 2, 1)
+        row += 1
         grid.attach(self.make_label("color"), 0, row, 1, 1)
         self.color_button = Gtk.ColorButton()
         self.color_button.connect("color-set", self.on_color_set)
@@ -888,6 +922,8 @@ class SettingsWindow(Gtk.Window):
         grid.attach(self.text_color_button, 1, row, 1, 1)
         row += 1
 
+        grid.attach(self.make_section_label("section_layout"), 0, row, 2, 1)
+        row += 1
         grid.attach(self.make_label("round_corners"), 0, row, 1, 1)
         self.round_spin = Gtk.SpinButton.new_with_range(0, 20, 1)
         self.round_spin.connect("value-changed", self.on_spin_changed)
@@ -919,6 +955,8 @@ class SettingsWindow(Gtk.Window):
         grid.attach(self.offset_y_spin, 1, row, 1, 1)
         row += 1
 
+        grid.attach(self.make_section_label("section_gpu"), 0, row, 2, 1)
+        row += 1
         grid.attach(self.make_label("gpu_label"), 0, row, 1, 1)
         self.gpu_entry = Gtk.Entry()
         self.gpu_entry.connect("changed", self.on_simple_changed)
@@ -940,6 +978,8 @@ class SettingsWindow(Gtk.Window):
         grid.set_column_spacing(12)
 
         row = 0
+        grid.attach(self.make_section_label("section_power"), 0, row, 2, 1)
+        row += 1
         grid.attach(self.make_label("power_limit"), 0, row, 1, 1)
         self.power_limit_spin = Gtk.SpinButton.new_with_range(50, 100, 1)
         self.power_limit_spin.connect("value-changed", self.on_power_changed)
@@ -1504,6 +1544,8 @@ class SettingsWindow(Gtk.Window):
                 widget.set_text(self.t(key))
         for metric, check in self.metric_checks.items():
             check.set_label(labels[metric])
+        for key, label in self.section_labels.items():
+            label.set_markup("<b>" + GLib.markup_escape_text(self.t(key)) + "</b>")
         self.update_order_list()
         self.preview_title.set_markup("<b>" + GLib.markup_escape_text(self.t("preview")) + "</b>")
         self.save_button.set_label(self.t("save"))
