@@ -271,6 +271,7 @@ SETTINGS_MINI_DESKTOP="$DATA_HOME/applications/nvidia-overlay-mini.desktop"
 SETTINGS_INSTALLER_DESKTOP="$DATA_HOME/applications/nvidia-overlay-installer.desktop"
 AUTOSTART_DESKTOP="$CONFIG_HOME/autostart/nvidia-overlay-desktop.desktop"
 COMPLETION_FILE="$DATA_HOME/bash-completion/completions/nvidia-overlay"
+MANGOHUD_LAYER_FILE="$CONFIG_HOME/vulkan/implicit_layer.d/MangoHud.x86_64.json"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/nvidia-overlay.svg"
 ICON_PNG_FILE="$DATA_HOME/icons/hicolor/128x128/apps/nvidia-overlay.png"
 BIN_DIR="$HOME/.local/bin"
@@ -400,6 +401,8 @@ install_script_files() {
   render_template "$TEMPLATES_DIR/installer.desktop.in" INSTALLER_GUI > "$tmp" \
     && chmod 644 "$tmp" && mv "$tmp" "$SETTINGS_INSTALLER_DESKTOP" \
     || die "Could not write $SETTINGS_INSTALLER_DESKTOP."
+
+  install_mangohud_layer || warn "Could not install the MangoHud Vulkan layer override."
 
   if have kbuildsycoca6; then
     kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
@@ -618,6 +621,10 @@ do_uninstall() {
 
   rm -rf "$INSTALL_DIR"
   rm -f "$SETTINGS_DESKTOP" "$SETTINGS_MONITOR_DESKTOP" "$SETTINGS_MINI_DESKTOP" "$SETTINGS_INSTALLER_DESKTOP" "$ICON_FILE" "$ICON_PNG_FILE" "$COMPLETION_FILE"
+  if [ -f "$MANGOHUD_LAYER_FILE" ] && grep -q 'mangohud-.*-patched' "$MANGOHUD_LAYER_FILE" 2>/dev/null; then
+    rm -f "$MANGOHUD_LAYER_FILE"
+    rmdir --ignore-fail-on-non-empty "$(dirname "$MANGOHUD_LAYER_FILE")" "$CONFIG_HOME/vulkan" 2>/dev/null || true
+  fi
   if [ -f "$BIN_WRAPPER" ] && grep -q "$INSTALLED_APP" "$BIN_WRAPPER" 2>/dev/null; then
     rm -f "$BIN_WRAPPER"
   fi

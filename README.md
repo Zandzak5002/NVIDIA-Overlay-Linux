@@ -88,6 +88,12 @@ the optional always-on-top desktop overlay.
 - Only the NVIDIA GPU is shown (the Intel/AMD iGPU is filtered out).
 - Automatic **Modrinth App / Minecraft** integration (including the sandboxed
   launch environment Modrinth uses).
+- **Correct horizontal HUD alignment**: the installer adds a patched
+  MangoHud (`mangohud-patched`) to your nix profile and a user Vulkan layer
+  override in `~/.config/vulkan/implicit_layer.d/`, fixing MangoHud 0.8.4's
+  horizontal top-right/middle-right/bottom-right positioning bug. Offsets are
+  converted to signed MangoHud offsets per position (`hud_no_margin` +
+  `horizontal_stretch=0`).
 - **Steam**: `nvidia-overlay --steam` shows step-by-step launch options
   instructions and detected games, `--steam-apply` adds `mangohud %command%`
   to detected games (including Flatpak Steam) and `--steam-revert` restores
@@ -250,6 +256,7 @@ The standalone runtime can be tried with
 `nix shell github:Zandzak5002/NVIDIA-Overlay-Linux#overlay-python`. Flake
 outputs: `packages.<sys>.nvidia-overlay` (installer),
 `packages.<sys>.overlay-python` (GTK runtime),
+`packages.<sys>.mangohud-patched` (MangoHud with horizontal alignment fix),
 `apps.<sys>.nvidia-overlay`, `formatter.<sys>`, `nixosModules.default`,
 `nixosModules.nvidia-overlay`, `homeManagerModules.default` and
 `homeManagerModules.nvidia-overlay`. Supported systems: `x86_64-linux` and
@@ -643,6 +650,7 @@ nvidia-overlay/
 │   └── doctor.sh
 ├── templates/
 │   ├── MangoHud.conf.in
+│   ├── mangohud-horizontal-right.patch
 │   ├── completion.bash
 │   ├── power-helper.sh.in
 │   ├── power-daemon.sh.in
@@ -763,6 +771,10 @@ nvidia-overlay/
   `nvidia-overlay --steam-revert`.
 - **Fan RPM shows N/A**: the driver or `nvidia-settings` does not report fan
   RPM on this system; the percentage from `nvidia-smi` still works.
+- **HUD top-right appears top-left**: this was a MangoHud 0.8.4 bug in
+  horizontal mode. Run `./install.sh --apply` so the installer installs the
+  patched MangoHud (`mangohud-patched`), updates the user Vulkan layer
+  override and regenerates `MangoHud.conf` with the correct signed offsets.
 - **Power limit or temperature cap not applied**: run
   `sudo ~/.local/bin/nvidia-overlay --power-setup` once. The helper and
   systemd service live in `/etc/nvidia-overlay/` and

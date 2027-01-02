@@ -49,6 +49,16 @@ localconfig path, appid, game name and previous launch options. Use
 `MANGOHUD_CONFIGFILE` and `LD_LIBRARY_PATH` and executes `mangohud` with the
 arguments it receives. It does not require root.
 
+## Patched MangoHud layer
+
+The installer adds the flake package `mangohud-patched` (MangoHud 0.8.4 with
+a small backported horizontal alignment fix) to the user's nix profile and
+copies a user Vulkan implicit layer manifest to
+`~/.config/vulkan/implicit_layer.d/MangoHud.x86_64.json` pointing to that
+patched library. Both live in the user's profile/home and require no root.
+Uninstall removes the layer override; `--uninstall --purge` also removes the
+profile package.
+
 ## GPU power control
 
 `sudo nvidia-overlay --power-setup` installs root-owned files under

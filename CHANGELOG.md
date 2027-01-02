@@ -120,6 +120,14 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Fixed horizontal HUD positions on the right (`top-right`, `bottom-right`)
+  for MangoHud 0.8.4 by adding `mangohud-patched` (backported horizontal
+  fit-width/right-align fix), installing a user Vulkan implicit layer
+  override in `~/.config/vulkan/implicit_layer.d/MangoHud.x86_64.json`,
+  using `horizontal_stretch=0` + `hud_no_margin` and converting edge offsets
+  to signed MangoHud offsets per position. Also explicitly toggles
+  `fps`/`gpu_stats`/`cpu_stats` so disabled statistics do not leak from
+  MangoHud defaults.
 - Replaced GTK3 `GtkComboBoxText` dropdowns with custom `MenuButton` +
   `Popover` dropdowns (`dropdown.py`) in the installer wizard and settings
   app so popups no longer close immediately (for example on touch input or

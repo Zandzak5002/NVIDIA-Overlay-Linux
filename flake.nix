@@ -45,6 +45,11 @@
             exec ${py}/bin/python3 "$@"
           '';
 
+          mangohud-patched = pkgs.mangohud.overrideAttrs (old: {
+            name = "mangohud-0.8.4-patched";
+            patches = old.patches ++ [ ./templates/mangohud-horizontal-right.patch ];
+          });
+
           projectSrc = lib.cleanSource ./.;
           nvidia-overlay = pkgs.runCommand "nvidia-overlay" {
             nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -68,6 +73,7 @@
           packages = {
             nvidia-overlay = nvidia-overlay;
             overlay-python = overlay-python;
+            mangohud-patched = mangohud-patched;
             default = nvidia-overlay;
           };
           apps = {

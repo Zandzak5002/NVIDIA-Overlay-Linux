@@ -4,8 +4,9 @@ toggle_logging=Alt_L+F2
 reload_cfg=Alt_L+F4
 control=mangohud-%p
 position=@POSITION@
-offset_x=@OFFSET_X@
-offset_y=@OFFSET_Y@
+offset_x=@MANGOHUD_OFFSET_X@
+offset_y=@MANGOHUD_OFFSET_Y@
+hud_no_margin
 font_size=@EFFECTIVE_FONT_SIZE@
 round_corners=@ROUND_CORNERS@
 background_alpha=@MANGOHUD_BG_ALPHA@
@@ -13,6 +14,12 @@ background_color=@BACKGROUND_COLOR@
 text_color=@TEXT_COLOR@
 @TEXT_OUTLINE_LINES@
 horizontal
+horizontal_stretch=0
+fps=@FPS_ENABLED@
+frame_timing=@FRAME_TIMING@
+frametime=@FRAMETIME@
+gpu_stats=@GPU_STATS_ENABLED@
+cpu_stats=@CPU_STATS_ENABLED@
 gpu_color=@GPU_COLOR@
 vram_color=@VRAM_COLOR@
 engine_color=@ENGINE_COLOR@
@@ -21,6 +28,4 @@ cpu_color=@CPU_COLOR@
 ram_color=@RAM_COLOR@
 horizontal_separator_color=@SEPARATOR_COLOR@
 @GPU_LINES@
-frametime=@FRAMETIME@
-frame_timing=@FRAME_TIMING@
 @METRIC_LINES@

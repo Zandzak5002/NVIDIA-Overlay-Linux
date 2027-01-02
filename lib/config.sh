@@ -285,12 +285,16 @@ build_mangohud_parts() {
 
   FRAMETIME=0
   FRAME_TIMING=0
+  FPS_ENABLED=0
+  GPU_STATS_ENABLED=0
+  CPU_STATS_ENABLED=0
   case "$metrics" in *" frametime "*) FRAMETIME=1 ;; esac
   case "$metrics" in *" frametime_graph "*) FRAME_TIMING=1 ;; esac
 
   case "$metrics" in
     *" fps "*)
-      lines+=$'fps\nfps_text=FPS\nhide_fps_superscript\n' ;;
+      FPS_ENABLED=1
+      lines+=$'fps_text=FPS\nhide_fps_superscript\n' ;;
   esac
   local fps_metrics=""
   case "$metrics" in *" fps_avg "*) fps_metrics="avg" ;; esac
@@ -299,7 +303,7 @@ build_mangohud_parts() {
   if [ -n "$fps_metrics" ]; then
     lines+="fps_metrics=$fps_metrics"$'\n'
   fi
-  case "$metrics" in *" gpu_usage "*)       lines+=$'gpu_stats\n' ;; esac
+  case "$metrics" in *" gpu_usage "*)       GPU_STATS_ENABLED=1 ;; esac
   case "$metrics" in *" gpu_temp "*)        lines+=$'gpu_temp\n' ;; esac
   case "$metrics" in *" gpu_clock "*)       lines+=$'gpu_core_clock\n' ;; esac
   case "$metrics" in *" gpu_mem_clock "*)   lines+=$'gpu_mem_clock\n' ;; esac
@@ -307,7 +311,7 @@ build_mangohud_parts() {
   case "$metrics" in *" gpu_power_limit "*) lines+=$'gpu_power_limit\n' ;; esac
   case "$metrics" in *" gpu_fan "*)         lines+=$'gpu_fan\n' ;; esac
   case "$metrics" in *" vram "*)            lines+=$'vram\n' ;; esac
-  case "$metrics" in *" cpu_usage "*)       lines+=$'cpu_stats\n' ;; esac
+  case "$metrics" in *" cpu_usage "*)       CPU_STATS_ENABLED=1 ;; esac
   case "$metrics" in *" cpu_temp "*)        lines+=$'cpu_temp\n' ;; esac
   case "$metrics" in *" cpu_clock "*)       lines+=$'cpu_mhz\n' ;; esac
   case "$metrics" in *" ram "*)             lines+=$'ram\n' ;; esac
@@ -321,6 +325,19 @@ build_mangohud_parts() {
     GPU_LINES+="gpu_text=$GPU_LABEL"$'\n'
   fi
   GPU_LINES="${GPU_LINES%$'\n'}"
+
+  local mx="$OFFSET_X" my="$OFFSET_Y"
+  case "$POSITION" in
+    top-center|bottom-center) mx=0 ;;
+  esac
+  case "$POSITION" in
+    top-right|bottom-right) mx=$((0 - OFFSET_X)) ;;
+  esac
+  case "$POSITION" in
+    bottom-left|bottom-right|bottom-center) my=$((0 - OFFSET_Y)) ;;
+  esac
+  MANGOHUD_OFFSET_X="$mx"
+  MANGOHUD_OFFSET_Y="$my"
 
   local alpha_pct
   if [ "$STYLE" = "clean" ]; then
@@ -371,9 +388,10 @@ generate_mangohud_conf() {
     backup_file "$MANGOHUD_CONF"
   fi
   render_template "$TEMPLATES_DIR/MangoHud.conf.in" \
-    POSITION OFFSET_X OFFSET_Y EFFECTIVE_FONT_SIZE MANGOHUD_BG_ALPHA TEXT_OUTLINE_LINES \
+    POSITION MANGOHUD_OFFSET_X MANGOHUD_OFFSET_Y EFFECTIVE_FONT_SIZE MANGOHUD_BG_ALPHA TEXT_OUTLINE_LINES \
     GPU_COLOR VRAM_COLOR ENGINE_COLOR FRAMETIME_COLOR CPU_COLOR RAM_COLOR SEPARATOR_COLOR \
     ROUND_CORNERS BACKGROUND_COLOR TEXT_COLOR \
+    FPS_ENABLED GPU_STATS_ENABLED CPU_STATS_ENABLED \
     GPU_LINES FRAMETIME FRAME_TIMING METRIC_LINES \
     > "$tmp"
   mv "$tmp" "$MANGOHUD_CONF"

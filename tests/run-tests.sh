@@ -123,8 +123,18 @@ assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "text_color=FFEEDD"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_color=00FF00"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "round_corners=12"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "text_outline_thickness=2.5"
-assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_x=30"
-assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_y=15"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_x=-30"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_y=-15"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "hud_no_margin"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "horizontal_stretch=0"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "fps=1"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_stats=0"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "cpu_stats=0"
+
+run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --position top-right --offset-x 12 --offset-y 1 >/dev/null
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "position=top-right"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_x=-12"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_y=1"
 
 VERSION_OUT="$(run_installer --version)"
 case "$VERSION_OUT" in

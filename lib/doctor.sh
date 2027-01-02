@@ -99,6 +99,16 @@ run_doctor() {
   else
     doctor_warn "nvidia-settings not found; fan RPM will show N/A"
   fi
+  if mangohud_is_patched; then
+    doctor_ok "Patched MangoHud active (horizontal right alignment fix)"
+    if [ -f "$MANGOHUD_LAYER_FILE" ]; then
+      doctor_ok "MangoHud Vulkan layer override present"
+    else
+      doctor_warn "MangoHud Vulkan layer override missing; re-run install.sh --apply"
+    fi
+  else
+    doctor_warn "Patched MangoHud not active; horizontal right-aligned HUD may appear left (run install.sh --apply)"
+  fi
   if [ -n "${MANGOHUD_CONFIG:-}" ] || [ -n "${MANGOHUD_CONFIGFILE:-}" ]; then
     doctor_warn "MANGOHUD_CONFIG or MANGOHUD_CONFIGFILE is set in the environment and may override the generated config"
   else

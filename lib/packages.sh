@@ -50,6 +50,36 @@ purge_packages() {
   done < "$file"
 }
 
+mangohud_is_patched() {
+  local bin resolved
+  bin="$(command -v mangohud 2>/dev/null || true)"
+  [ -n "$bin" ] || return 1
+  resolved="$(readlink -f "$bin" 2>/dev/null || true)"
+  case "$resolved" in
+    *mangohud-*-patched*) return 0 ;;
+  esac
+  return 1
+}
+
+install_mangohud_layer() {
+  local bin real layer_src layer_dir layer_dst tmp
+  bin="$(command -v mangohud 2>/dev/null || true)"
+  [ -n "$bin" ] || return 0
+  real="$(readlink -f "$bin" 2>/dev/null || true)"
+  case "$real" in
+    *mangohud-*-patched*) ;;
+    *) return 0 ;;
+  esac
+  layer_src="$(dirname "$(dirname "$real")")/share/vulkan/implicit_layer.d/MangoHud.x86_64.json"
+  [ -f "$layer_src" ] || return 0
+  layer_dir="$CONFIG_HOME/vulkan/implicit_layer.d"
+  layer_dst="$layer_dir/MangoHud.x86_64.json"
+  mkdir -p "$layer_dir"
+  tmp="$layer_dst.tmp.$$"
+  cp -a "$layer_src" "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$layer_dst" || return 1
+  ok "MangoHud Vulkan layer override installed: $layer_dst"
+}
+
 ensure_packages() {
   local missing=() missing_names=()
 
@@ -58,9 +88,23 @@ ensure_packages() {
     *) PATH="$HOME/.nix-profile/bin:$PATH"; export PATH ;;
   esac
 
-  if ! have mangohud; then
-    missing+=("nixpkgs#mangohud")
-    missing_names+=("mangohud")
+  if ! mangohud_is_patched; then
+    if [ "${SKIP_PACKAGES:-0}" = "1" ]; then
+      if ! have mangohud; then
+        die "Missing packages (mangohud); run without --no-packages or install them yourself."
+      fi
+    else
+      info "Installing patched MangoHud (fixes horizontal top-right alignment)..."
+      if nix_profile_add "path:$SCRIPT_DIR#mangohud-patched"; then
+        export PATH="$HOME/.nix-profile/bin:$PATH"
+        hash -r
+        record_package "mangohud-patched"
+      elif have mangohud; then
+        warn "Could not install patched MangoHud; using existing mangohud."
+      else
+        die "Could not install patched MangoHud via nix profile."
+      fi
+    fi
   fi
   if ! have socat; then
     missing+=("nixpkgs#socat")
