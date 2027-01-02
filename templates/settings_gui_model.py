@@ -71,6 +71,34 @@ METRIC_LABELS = {
     "ram": ("RAM usage", "RAM-gebruik"),
 }
 
+METRIC_GROUPS = {
+    "fps": ("fps", "fps_1pct", "fps_avg", "fps_01", "frametime"),
+    "frametime_graph": ("frametime_graph",),
+    "gpu": ("gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_power_limit", "gpu_fan"),
+    "vram": ("vram",),
+    "cpu": ("cpu_usage", "cpu_temp", "cpu_clock"),
+    "ram": ("ram",),
+}
+GROUP_ORDER = ["fps", "frametime_graph", "gpu", "vram", "cpu", "ram"]
+GPU_FAMILY = {"gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_power_limit", "gpu_fan", "vram"}
+FPS_FAMILY = {"fps", "fps_1pct", "fps_avg", "fps_01", "frametime", "frametime_graph"}
+
+
+def metric_group(metric):
+    for group, members in METRIC_GROUPS.items():
+        if metric in members:
+            return group
+    return metric
+
+
+def groups_in_order(metrics):
+    groups = []
+    for metric in metrics:
+        group = metric_group(metric)
+        if group not in groups:
+            groups.append(group)
+    return groups
+
 
 def default_settings():
     return {
@@ -105,29 +133,28 @@ def normalize_metrics(value):
         tokens = [str(token) for token in value]
     else:
         tokens = value.replace(",", " ").split()
+    ordered = []
     for token in tokens:
         if token not in ALL_METRICS:
             raise ValueError("unknown metric: " + token)
-    wanted = set(tokens)
-    if "gpu_mem_clock" in wanted:
-        wanted.add("vram")
-    if wanted & {
-        "gpu_usage",
-        "gpu_temp",
-        "gpu_clock",
-        "gpu_mem_clock",
-        "gpu_power",
-        "gpu_power_limit",
-        "gpu_fan",
-        "vram",
-    }:
-        wanted.add("gpu_usage")
-    if "fps_1pct" in wanted or "fps_avg" in wanted or "fps_01" in wanted or "frametime" in wanted:
-        wanted.add("fps")
-    if "frametime_graph" in wanted:
-        wanted.add("frametime")
-        wanted.add("fps")
-    return [metric for metric in ALL_METRICS if metric in wanted]
+        if token not in ordered:
+            ordered.append(token)
+
+    def add_dependency(dep, family):
+        if dep in ordered:
+            return
+        index = next((i for i, metric in enumerate(ordered) if metric in family), len(ordered))
+        ordered.insert(index, dep)
+
+    if "gpu_mem_clock" in ordered:
+        add_dependency("vram", {"vram", "gpu_mem_clock"})
+    if any(metric in GPU_FAMILY for metric in ordered):
+        add_dependency("gpu_usage", GPU_FAMILY)
+    if any(metric in FPS_FAMILY for metric in ordered):
+        add_dependency("fps", FPS_FAMILY)
+    if "frametime_graph" in ordered:
+        add_dependency("frametime", {"frametime", "frametime_graph"})
+    return ordered
 
 
 def preset_for_metrics(metrics):

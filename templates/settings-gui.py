@@ -51,6 +51,7 @@ TEXT = {
         "tab_display": "Display",
         "tab_statistics": "Statistics",
         "tab_appearance": "Appearance",
+        "tab_power": "Power",
         "position": "Position",
         "monitor": "Monitor",
         "style": "Style",
@@ -95,6 +96,15 @@ TEXT = {
         "temp_limit": "Max GPU temperature (°C, 0 = off)",
         "power_info": "Default {default} W; {pct}% = {target} W",
         "power_info_setup": "Power control is not set up yet; on NixOS enable services.nvidia-overlay.powerControl and run sudo nixos-rebuild switch, then sudo nvidia-overlay --power-setup.",
+        "hud_order": "HUD order (blocks)",
+        "order_up": "Up",
+        "order_down": "Down",
+        "order_group_fps": "FPS",
+        "order_group_frametime_graph": "Frametime graph",
+        "order_group_gpu": "GPU",
+        "order_group_vram": "VRAM",
+        "order_group_cpu": "CPU",
+        "order_group_ram": "RAM",
         "font_size": "Font size (8-64)",
         "offset_x": "Horizontal distance from edge (px)",
         "offset_y": "Vertical distance from edge (px)",
@@ -219,6 +229,7 @@ TEXT = {
         "tab_display": "Weergave",
         "tab_statistics": "Statistieken",
         "tab_appearance": "Uiterlijk",
+        "tab_power": "Vermogen",
         "position": "Positie",
         "monitor": "Monitor",
         "style": "Stijl",
@@ -406,17 +417,7 @@ SAMPLE_VALUES = {
 
 
 def metric_group(metric):
-    if metric in ("fps", "fps_1pct", "frametime", "frametime_graph"):
-        return "fps"
-    if metric in ("gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_fan"):
-        return "gpu"
-    if metric == "vram":
-        return "vram"
-    if metric in ("cpu_usage", "cpu_temp", "cpu_clock"):
-        return "cpu"
-    if metric == "ram":
-        return "ram"
-    return metric
+    return model.metric_group(metric)
 
 
 def rounded_rect(cr, x, y, width, height, radius):
@@ -622,6 +623,8 @@ class SettingsWindow(Gtk.Window):
         self.applying = False
         self.updating = False
         self.metric_checks = {}
+        self.metric_order = []
+        self.order_list = None
         self.label_widgets = {}
         self.tabs = {}
         self.monitor_options = []
@@ -682,6 +685,7 @@ class SettingsWindow(Gtk.Window):
         self.build_display_page()
         self.build_statistics_page()
         self.build_appearance_page()
+        self.build_power_page()
         self.build_monitor_page()
 
         preview_frame = Gtk.Frame()
@@ -841,6 +845,14 @@ class SettingsWindow(Gtk.Window):
             self.metric_checks[metric] = check
             grid.attach(check, index // 8, index % 8, 1, 1)
         box.pack_start(grid, False, False, 0)
+        order_title = Gtk.Label()
+        order_title.set_xalign(0)
+        order_title.set_margin_top(10)
+        self.label_widgets["hud_order"] = order_title
+        box.pack_start(order_title, False, False, 0)
+        self.order_list = Gtk.ListBox()
+        self.order_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        box.pack_start(self.order_list, False, False, 0)
         self.tabs["statistics"] = box
         self.notebook.append_page(box, Gtk.Label(label="Statistics"))
 
@@ -888,23 +900,6 @@ class SettingsWindow(Gtk.Window):
         grid.attach(self.outline_spin, 1, row, 1, 1)
         row += 1
 
-        grid.attach(self.make_label("power_limit"), 0, row, 1, 1)
-        self.power_limit_spin = Gtk.SpinButton.new_with_range(50, 100, 1)
-        self.power_limit_spin.connect("value-changed", self.on_power_changed)
-        grid.attach(self.power_limit_spin, 1, row, 1, 1)
-        row += 1
-
-        grid.attach(self.make_label("temp_limit"), 0, row, 1, 1)
-        self.temp_limit_spin = Gtk.SpinButton.new_with_range(0, 100, 1)
-        self.temp_limit_spin.connect("value-changed", self.on_power_changed)
-        grid.attach(self.temp_limit_spin, 1, row, 1, 1)
-        row += 1
-
-        self.power_info_label = Gtk.Label(xalign=0)
-        self.power_info_label.set_line_wrap(True)
-        grid.attach(self.power_info_label, 0, row, 2, 1)
-        row += 1
-
         grid.attach(self.make_label("font_size"), 0, row, 1, 1)
         self.font_spin = Gtk.SpinButton.new_with_range(8, 64, 1)
         self.font_spin.connect("value-changed", self.on_spin_changed)
@@ -936,6 +931,32 @@ class SettingsWindow(Gtk.Window):
 
         self.tabs["appearance"] = grid
         self.notebook.append_page(grid, Gtk.Label(label="Appearance"))
+
+    def build_power_page(self):
+        grid = Gtk.Grid()
+        grid.set_border_width(14)
+        grid.set_row_spacing(10)
+        grid.set_column_spacing(12)
+
+        row = 0
+        grid.attach(self.make_label("power_limit"), 0, row, 1, 1)
+        self.power_limit_spin = Gtk.SpinButton.new_with_range(50, 100, 1)
+        self.power_limit_spin.connect("value-changed", self.on_power_changed)
+        grid.attach(self.power_limit_spin, 1, row, 1, 1)
+        row += 1
+
+        grid.attach(self.make_label("temp_limit"), 0, row, 1, 1)
+        self.temp_limit_spin = Gtk.SpinButton.new_with_range(0, 100, 1)
+        self.temp_limit_spin.connect("value-changed", self.on_power_changed)
+        grid.attach(self.temp_limit_spin, 1, row, 1, 1)
+        row += 1
+
+        self.power_info_label = Gtk.Label(xalign=0)
+        self.power_info_label.set_line_wrap(True)
+        grid.attach(self.power_info_label, 0, row, 2, 1)
+
+        self.tabs["power"] = grid
+        self.notebook.append_page(grid, Gtk.Label(label="Power"))
 
     def build_monitor_page(self):
         scroll = Gtk.ScrolledWindow()
@@ -1363,9 +1384,18 @@ class SettingsWindow(Gtk.Window):
         self.labels_check.set_active(settings["SHOW_LABELS"] == "1")
         self.separators_check.set_active(settings["SHOW_SEPARATORS"] == "1")
         self.separators_check.set_sensitive(settings["SHOW_LABELS"] != "1")
-        metrics = set(settings["METRICS"].split())
+        ordered_metrics = settings["METRICS"].split()
+        metrics = set(ordered_metrics)
+        self.metric_order = []
+        for metric in ordered_metrics:
+            if metric in metrics and metric not in self.metric_order:
+                self.metric_order.append(metric)
+        for metric in model.ALL_METRICS:
+            if metric in metrics and metric not in self.metric_order:
+                self.metric_order.append(metric)
         for metric, check in self.metric_checks.items():
             check.set_active(metric in metrics)
+        self.update_order_list()
         rgba = Gdk.RGBA()
         rgba.parse("#" + settings["ACCENT"])
         self.color_button.set_rgba(rgba)
@@ -1440,6 +1470,7 @@ class SettingsWindow(Gtk.Window):
         self.notebook.set_tab_label_text(self.tabs["display"], self.t("tab_display"))
         self.notebook.set_tab_label_text(self.tabs["statistics"], self.t("tab_statistics"))
         self.notebook.set_tab_label_text(self.tabs["appearance"], self.t("tab_appearance"))
+        self.notebook.set_tab_label_text(self.tabs["power"], self.t("tab_power"))
         self.notebook.set_tab_label_text(self.tabs["monitor"], self.t("tab_monitor"))
         for column, key in self.monitor_columns:
             column.set_title(self.t(key))
@@ -1472,6 +1503,7 @@ class SettingsWindow(Gtk.Window):
                 widget.set_text(self.t(key))
         for metric, check in self.metric_checks.items():
             check.set_label(labels[metric])
+        self.update_order_list()
         self.preview_title.set_markup("<b>" + GLib.markup_escape_text(self.t("preview")) + "</b>")
         self.save_button.set_label(self.t("save"))
         self.defaults_button.set_label(self.t("defaults"))
@@ -1504,7 +1536,67 @@ class SettingsWindow(Gtk.Window):
         return value if value is not None else ""
 
     def current_metrics(self):
-        return [metric for metric in model.ALL_METRICS if self.metric_checks[metric].get_active()]
+        active = {metric for metric, check in self.metric_checks.items() if check.get_active()}
+        ordered = [metric for metric in self.metric_order if metric in active]
+        for metric in model.ALL_METRICS:
+            if metric in active and metric not in ordered:
+                ordered.append(metric)
+        return ordered
+
+    def current_groups(self):
+        return model.groups_in_order(self.current_metrics())
+
+    def update_order_list(self):
+        if self.order_list is None:
+            return
+        for child in self.order_list.get_children():
+            self.order_list.remove(child)
+        groups = self.current_groups()
+        for index, group in enumerate(groups):
+            row = Gtk.ListBoxRow()
+            row.set_activatable(False)
+            row.set_selectable(False)
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            box.set_border_width(2)
+            label = Gtk.Label(label=self.t("order_group_" + group), xalign=0)
+            box.pack_start(label, True, True, 0)
+            up = Gtk.Button(label=self.t("order_up"))
+            up.set_sensitive(index > 0)
+            up.connect("clicked", lambda _button, group=group: self.move_group(group, -1))
+            box.pack_start(up, False, False, 0)
+            down = Gtk.Button(label=self.t("order_down"))
+            down.set_sensitive(index < len(groups) - 1)
+            down.connect("clicked", lambda _button, group=group: self.move_group(group, 1))
+            box.pack_start(down, False, False, 0)
+            row.add(box)
+            self.order_list.add(row)
+        self.order_list.show_all()
+
+    def update_preset_for_metrics(self, metrics):
+        preset = model.preset_for_metrics(metrics) if metrics else "custom"
+        self.updating = True
+        self.preset_combo.set_active_id(preset)
+        self.updating = False
+
+    def move_group(self, group, delta):
+        groups = self.current_groups()
+        if group not in groups:
+            return
+        index = groups.index(group)
+        new_index = index + delta
+        if new_index < 0 or new_index >= len(groups):
+            return
+        groups[index], groups[new_index] = groups[new_index], groups[index]
+        metrics = self.current_metrics()
+        reordered = []
+        for item in groups:
+            for metric in metrics:
+                if model.metric_group(metric) == item:
+                    reordered.append(metric)
+        self.metric_order = reordered
+        self.update_preset_for_metrics(reordered)
+        self.update_order_list()
+        self.update_preview()
 
     def current_settings(self):
         accent = rgba_to_hex(self.color_button.get_rgba())
@@ -1720,7 +1812,9 @@ class SettingsWindow(Gtk.Window):
         self.updating = True
         for metric, check in self.metric_checks.items():
             check.set_active(metric in wanted)
+        self.metric_order = list(model.PRESETS.get(preset, ()))
         self.updating = False
+        self.update_order_list()
         self.update_preview()
         return False
 
@@ -1731,10 +1825,9 @@ class SettingsWindow(Gtk.Window):
 
     def apply_metric_change(self):
         metrics = self.current_metrics()
-        preset = model.preset_for_metrics(metrics) if metrics else "custom"
-        self.updating = True
-        self.preset_combo.set_active_id(preset)
-        self.updating = False
+        self.metric_order = list(metrics)
+        self.update_preset_for_metrics(metrics)
+        self.update_order_list()
         self.update_preview()
         return False
 

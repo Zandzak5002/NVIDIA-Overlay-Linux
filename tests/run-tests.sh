@@ -128,8 +128,10 @@ assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "offset_y=-15"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "hud_no_margin"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "horizontal_stretch=0"
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "fps=1"
-assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "gpu_stats=0"
-assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "cpu_stats=0"
+assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "legacy_layout=0"
+if grep -qE '^(gpu_stats|cpu_stats)=' "$TMPHOME/.config/MangoHud/MangoHud.conf"; then
+  fail "disabled statistics should not be enabled in MangoHud config"
+fi
 
 run_installer --yes --no-shortcut --no-minecraft --no-env --no-packages --position top-right --offset-x 12 --offset-y 1 >/dev/null
 assert_contains "$TMPHOME/.config/MangoHud/MangoHud.conf" "position=top-right"
@@ -192,6 +194,11 @@ assert model.normalize_metrics("fps_1pct") == ["fps", "fps_1pct"]
 assert model.normalize_metrics("fps_avg") == ["fps", "fps_avg"]
 assert model.normalize_metrics("fps_01") == ["fps", "fps_01"]
 assert model.normalize_metrics("gpu_power_limit") == ["gpu_usage", "gpu_power_limit"]
+assert model.normalize_metrics("gpu_temp fps") == ["gpu_usage", "gpu_temp", "fps"]
+assert model.normalize_metrics("fps_1pct gpu_usage") == ["fps", "fps_1pct", "gpu_usage"]
+assert model.normalize_metrics("frametime_graph") == ["fps", "frametime", "frametime_graph"]
+assert model.normalize_metrics("gpu_mem_clock") == ["gpu_usage", "vram", "gpu_mem_clock"]
+assert model.groups_in_order(["gpu_usage", "fps"]) == ["gpu", "fps"]
 assert "fps_avg" in model.METRICS_FULL and "gpu_power_limit" in model.METRICS_FULL
 assert model.preset_for_metrics(model.METRICS_FPS) == "fps"
 assert model.PRESETS["minimal"] == model.METRICS_MINIMAL

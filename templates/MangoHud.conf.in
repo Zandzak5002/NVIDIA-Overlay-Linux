@@ -15,11 +15,9 @@ text_color=@TEXT_COLOR@
 @TEXT_OUTLINE_LINES@
 horizontal
 horizontal_stretch=0
-fps=@FPS_ENABLED@
-frame_timing=@FRAME_TIMING@
+legacy_layout=0
 frametime=@FRAMETIME@
-gpu_stats=@GPU_STATS_ENABLED@
-cpu_stats=@CPU_STATS_ENABLED@
+@ORDER_LINES@
 gpu_color=@GPU_COLOR@
 vram_color=@VRAM_COLOR@
 engine_color=@ENGINE_COLOR@

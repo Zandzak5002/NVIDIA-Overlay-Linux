@@ -244,39 +244,83 @@ preset_to_metrics() {
   esac
 }
 
-normalize_metrics() {
-  local raw="${*//,/ }" m
-  local input=" $raw "
-  local add
+metric_group() {
+  case "$1" in
+    fps|fps_1pct|fps_avg|fps_01|frametime) printf 'fps' ;;
+    frametime_graph) printf 'frametime_graph' ;;
+    gpu_usage|gpu_temp|gpu_clock|gpu_mem_clock|gpu_power|gpu_power_limit|gpu_fan) printf 'gpu' ;;
+    vram) printf 'vram' ;;
+    cpu_usage|cpu_temp|cpu_clock) printf 'cpu' ;;
+    ram) printf 'ram' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
 
-  for m in $input; do
+metric_group_order() {
+  local m g seen=" "
+  for m in $METRICS; do
+    g="$(metric_group "$m")"
+    case "$seen" in
+      *" $g "*) ;;
+      *) seen="$seen$g "; printf '%s ' "$g" ;;
+    esac
+  done
+}
+
+_insert_metric_dep() {
+  local -n _metric_dep_array="$1"
+  local dep="$2" family="$3" m
+  for m in "${_metric_dep_array[@]}"; do
+    [ "$m" = "$dep" ] && return 0
+  done
+  local idx="${#_metric_dep_array[@]}" i=0
+  for m in "${_metric_dep_array[@]}"; do
+    case " $family " in
+      *" $m "*) idx="$i"; break ;;
+    esac
+    i=$((i + 1))
+  done
+  _metric_dep_array=("${_metric_dep_array[@]:0:idx}" "$dep" "${_metric_dep_array[@]:idx}")
+}
+
+normalize_metrics() {
+  local raw="${*//,/ }" m t
+  local tokens=() seen=" "
+  local gpu_family="gpu_usage gpu_temp gpu_clock gpu_mem_clock gpu_power gpu_power_limit gpu_fan vram"
+  local fps_family="fps fps_1pct fps_avg fps_01 frametime frametime_graph"
+  local has_gpu=0 has_fps=0 has_graph=0 has_memclk=0
+
+  for m in $raw; do
     if ! is_valid_metric "$m"; then
       printf 'Unknown statistic: %s\n' "$m" >&2
       return 1
     fi
-  done
-
-  case "$input" in
-    *" gpu_mem_clock "*) input="$input vram " ;;
-  esac
-  case "$input" in
-    *" gpu_usage "*|*" gpu_temp "*|*" gpu_clock "*|*" gpu_mem_clock "*|*" gpu_power "*|*" gpu_power_limit "*|*" gpu_fan "*|*" vram "*)
-      input="$input gpu_usage " ;;
-  esac
-  case "$input" in
-    *" fps_1pct "*|*" fps_avg "*|*" fps_01 "*) input="$input fps " ;;
-  esac
-  case "$input" in
-    *" frametime "*) input="$input fps " ;;
-  esac
-
-  add=""
-  for m in $ALL_METRICS; do
-    case "$input" in
-      *" $m "*) add="$add $m" ;;
+    case "$seen" in
+      *" $m "*) ;;
+      *) seen="$seen$m "; tokens+=("$m") ;;
     esac
   done
-  printf '%s' "${add# }"
+
+  for m in "${tokens[@]}"; do
+    case " $gpu_family " in *" $m "*) has_gpu=1 ;; esac
+    case " $fps_family " in *" $m "*) has_fps=1 ;; esac
+    [ "$m" = "gpu_mem_clock" ] && has_memclk=1
+    [ "$m" = "frametime_graph" ] && has_graph=1
+  done
+
+  if [ "$has_memclk" = 1 ]; then
+    _insert_metric_dep tokens vram "vram gpu_mem_clock"
+  fi
+  if [ "$has_gpu" = 1 ]; then
+    _insert_metric_dep tokens gpu_usage "$gpu_family"
+  fi
+  if [ "$has_fps" = 1 ]; then
+    _insert_metric_dep tokens fps "$fps_family"
+  fi
+  if [ "$has_graph" = 1 ]; then
+    _insert_metric_dep tokens frametime "frametime frametime_graph"
+  fi
+  printf '%s' "${tokens[*]}"
 }
 
 build_mangohud_parts() {
@@ -288,6 +332,8 @@ build_mangohud_parts() {
   FPS_ENABLED=0
   GPU_STATS_ENABLED=0
   CPU_STATS_ENABLED=0
+  VRAM_ENABLED=0
+  RAM_ENABLED=0
   case "$metrics" in *" frametime "*) FRAMETIME=1 ;; esac
   case "$metrics" in *" frametime_graph "*) FRAME_TIMING=1 ;; esac
 
@@ -300,9 +346,6 @@ build_mangohud_parts() {
   case "$metrics" in *" fps_avg "*) fps_metrics="avg" ;; esac
   case "$metrics" in *" fps_1pct "*) fps_metrics="${fps_metrics:+$fps_metrics,}0.01" ;; esac
   case "$metrics" in *" fps_01 "*) fps_metrics="${fps_metrics:+$fps_metrics,}0.001" ;; esac
-  if [ -n "$fps_metrics" ]; then
-    lines+="fps_metrics=$fps_metrics"$'\n'
-  fi
   case "$metrics" in *" gpu_usage "*)       GPU_STATS_ENABLED=1 ;; esac
   case "$metrics" in *" gpu_temp "*)        lines+=$'gpu_temp\n' ;; esac
   case "$metrics" in *" gpu_clock "*)       lines+=$'gpu_core_clock\n' ;; esac
@@ -310,12 +353,52 @@ build_mangohud_parts() {
   case "$metrics" in *" gpu_power "*)       lines+=$'gpu_power\n' ;; esac
   case "$metrics" in *" gpu_power_limit "*) lines+=$'gpu_power_limit\n' ;; esac
   case "$metrics" in *" gpu_fan "*)         lines+=$'gpu_fan\n' ;; esac
-  case "$metrics" in *" vram "*)            lines+=$'vram\n' ;; esac
+  case "$metrics" in *" vram "*)            VRAM_ENABLED=1 ;; esac
   case "$metrics" in *" cpu_usage "*)       CPU_STATS_ENABLED=1 ;; esac
   case "$metrics" in *" cpu_temp "*)        lines+=$'cpu_temp\n' ;; esac
   case "$metrics" in *" cpu_clock "*)       lines+=$'cpu_mhz\n' ;; esac
-  case "$metrics" in *" ram "*)             lines+=$'ram\n' ;; esac
+  case "$metrics" in *" ram "*)             RAM_ENABLED=1 ;; esac
   METRIC_LINES="${lines%$'\n'}"
+
+  local order_lines="" group
+  for group in $(metric_group_order); do
+    case "$group" in
+      fps)
+        if [ "$FPS_ENABLED" = "1" ]; then
+          order_lines+=$'fps=1\n'
+          if [ -n "$fps_metrics" ]; then
+            order_lines+="fps_metrics=$fps_metrics"$'\n'
+          fi
+        fi
+        ;;
+      frametime_graph)
+        if [ "$FRAME_TIMING" = "1" ]; then
+          order_lines+=$'frame_timing=1\n'
+        fi
+        ;;
+      gpu)
+        if [ "$GPU_STATS_ENABLED" = "1" ]; then
+          order_lines+=$'gpu_stats=1\n'
+        fi
+        ;;
+      vram)
+        if [ "$VRAM_ENABLED" = "1" ]; then
+          order_lines+=$'vram=1\n'
+        fi
+        ;;
+      cpu)
+        if [ "$CPU_STATS_ENABLED" = "1" ]; then
+          order_lines+=$'cpu_stats=1\n'
+        fi
+        ;;
+      ram)
+        if [ "$RAM_ENABLED" = "1" ]; then
+          order_lines+=$'ram=1\n'
+        fi
+        ;;
+    esac
+  done
+  ORDER_LINES="${order_lines%$'\n'}"
 
   GPU_LINES=""
   if [ -n "$GPU_PCI" ]; then
@@ -391,7 +474,7 @@ generate_mangohud_conf() {
     POSITION MANGOHUD_OFFSET_X MANGOHUD_OFFSET_Y EFFECTIVE_FONT_SIZE MANGOHUD_BG_ALPHA TEXT_OUTLINE_LINES \
     GPU_COLOR VRAM_COLOR ENGINE_COLOR FRAMETIME_COLOR CPU_COLOR RAM_COLOR SEPARATOR_COLOR \
     ROUND_CORNERS BACKGROUND_COLOR TEXT_COLOR \
-    FPS_ENABLED GPU_STATS_ENABLED CPU_STATS_ENABLED \
+    FPS_ENABLED GPU_STATS_ENABLED CPU_STATS_ENABLED ORDER_LINES \
     GPU_LINES FRAMETIME FRAME_TIMING METRIC_LINES \
     > "$tmp"
   mv "$tmp" "$MANGOHUD_CONF"

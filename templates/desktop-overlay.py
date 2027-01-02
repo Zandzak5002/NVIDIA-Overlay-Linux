@@ -91,15 +91,29 @@ def load_settings():
 
 
 def metric_list(value):
-    tokens = value.replace(",", " ").split()
-    wanted = set(tokens)
-    if "gpu_mem_clock" in wanted:
-        wanted.add("vram")
-    if wanted & {"gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_power_limit", "gpu_fan", "vram"}:
-        wanted.add("gpu_usage")
-    if "fps_1pct" in wanted or "fps_avg" in wanted or "fps_01" in wanted or "frametime" in wanted:
-        wanted.add("fps")
-    return [m for m, _ in METRICS if m in wanted]
+    valid = {metric for metric, _ in METRICS}
+    ordered = []
+    for token in value.replace(",", " ").split():
+        if token in valid and token not in ordered:
+            ordered.append(token)
+
+    def add_dependency(dep, family):
+        if dep in ordered:
+            return
+        index = next((i for i, metric in enumerate(ordered) if metric in family), len(ordered))
+        ordered.insert(index, dep)
+
+    gpu_family = {"gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_power_limit", "gpu_fan", "vram"}
+    fps_family = {"fps", "fps_1pct", "fps_avg", "fps_01", "frametime", "frametime_graph"}
+    if "gpu_mem_clock" in ordered:
+        add_dependency("vram", {"vram", "gpu_mem_clock"})
+    if any(metric in gpu_family for metric in ordered):
+        add_dependency("gpu_usage", gpu_family)
+    if any(metric in fps_family for metric in ordered):
+        add_dependency("fps", fps_family)
+    if "frametime_graph" in ordered:
+        add_dependency("frametime", {"frametime", "frametime_graph"})
+    return ordered
 
 
 def to_float(value):
@@ -112,6 +126,8 @@ def to_float(value):
 def metric_group(metric):
     if metric in ("fps", "fps_1pct", "fps_avg", "fps_01", "frametime"):
         return "fps"
+    if metric == "frametime_graph":
+        return "frametime_graph"
     if metric in ("gpu_usage", "gpu_temp", "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_power_limit", "gpu_fan"):
         return "gpu"
     if metric == "vram":

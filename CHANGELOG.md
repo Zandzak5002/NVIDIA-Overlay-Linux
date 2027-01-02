@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Configurable HUD block order in **Settings -> Statistics** (`HUD order` with
+  Up/Down buttons). `METRICS` order is now preserved by the model and CLI,
+  and the generated MangoHud config uses `legacy_layout=0` with display
+  options ordered as FPS, Frametime graph, GPU, VRAM, CPU and RAM blocks.
+- New **Power** tab in the settings window containing the GPU power limit and
+  temperature cap controls (moved out of Appearance).
 - GPU power limit setting (`POWER_LIMIT_PCT`, 50-100% of the default limit,
   e.g. 90% = 63 W on a 70 W GPU) and a software GPU temperature cap
   (`TEMP_LIMIT_C`, 0 = off), configurable in the settings app, the graphical
@@ -123,9 +129,9 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
-- Documented the Minecraft 26.4 Vulkan renderer semaphore-timeout crash and
-  the `preferredGraphicsBackend:"opengl"` workaround in the troubleshooting
-  section.
+- Documented the Minecraft 26.4 Vulkan semaphore-timeout crash when joining
+  with Iris shaders enabled and the workaround of joining with shaders
+  disabled first and enabling them in-game.
 - Persistent GPU power control on NixOS now uses the declarative
   `services.nvidia-overlay.powerControl` NixOS module options instead of
   writing to immutable `/etc/systemd/system` and `/etc/sudoers.d`. The module

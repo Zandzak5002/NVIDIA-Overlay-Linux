@@ -41,6 +41,12 @@ the optional always-on-top desktop overlay.
 - Appearance controls: background color, background opacity (0-100), text
   color, corner radius (0-20), text outline thickness (0-5) and accent color
   with a color picker.
+- **Adjustable HUD order**: in **Settings -> Statistics**, reorder the FPS,
+  GPU, VRAM, CPU, RAM and frametime-graph blocks with the Up/Down buttons. The
+  generated MangoHud config uses `legacy_layout=0` so blocks appear in that
+  order (default: FPS first, then GPU, VRAM, CPU and RAM).
+- **Power tab**: the GPU power limit and software temperature cap have their
+  own **Power** tab in the settings window.
 - The default is the **in-game MangoHud overlay** (lightweight, with real FPS):
   `RTX 4060  38%  56°C  51% FAN  1470MHz  24.0W | CPU  26%  47°C  4100MHz | ...`
 - Optional (off by default): an **always-on-top overlay across the whole
@@ -359,7 +365,7 @@ Manual steps:
 
 The easiest way is the application menu entry **"NVIDIA-overlay settings"**
 (or `~/.local/share/nvidia-overlay/settings-gui.sh`). It opens one GTK3
-window with a live HUD preview and four tabs:
+window with a live HUD preview and five tabs:
 
 - **Display**:
   - **Position** of the HUD (top-left, top-right, bottom-left, bottom-right,
@@ -378,14 +384,14 @@ window with a live HUD preview and four tabs:
 - **Statistics**: per-statistic checkboxes: FPS, 1% low, average FPS, 0.1%
   low FPS, frametime, frametime graph, GPU usage/temp/clock/VRAM
   clock/power/power limit/fan, VRAM, CPU usage/temp/clock and RAM. Selecting
-  a checkbox switches the preset to Custom.
+  a checkbox switches the preset to Custom. Below the checkboxes, **HUD
+  order** lists the active blocks (FPS, Frametime graph, GPU, VRAM, CPU,
+  RAM) with **Up** and **Down** buttons to change their order in the overlay.
 - **Appearance**:
   - **Accent color** with a color picker (only used with the *nvidia* style);
   - **Background color**, **background opacity** (0-100), **text color**,
     **corner radius** (0-20) and **text outline thickness** (0-5, NVIDIA
     style);
-  - **Power limit** (50-100% of the default power limit) and **Max GPU
-    temperature** (0 = off);
   - **Font size**;
   - **Horizontal distance** and **height / vertical distance** in pixels from
     the chosen edge (a higher height moves the HUD further down for top
@@ -393,6 +399,10 @@ window with a live HUD preview and four tabs:
     overlay and the in-game HUD);
   - **GPU name in HUD** (automatic, e.g. `RTX 4060`);
   - **GPU PCI address** (optional override for multi-GPU systems).
+- **Power**:
+  - **Power limit** (50-100% of the default power limit, e.g. 90% = 63 W on
+    a 70 W GPU) and **Max GPU temperature** (software temperature cap in °C,
+    0 = off), with the current default/target wattage and setup hint.
 - **GPU Monitor**:
   - live summary cards for GPU usage, VRAM, temperature, power, fan speed
     (percentage and RPM), GPU clock, CPU and RAM;
@@ -799,13 +809,13 @@ nvidia-overlay/
   horizontal mode. Run `./install.sh --apply` so the installer installs the
   patched MangoHud (`mangohud-patched`), updates the user Vulkan layer
   override and regenerates `MangoHud.conf` with the correct signed offsets.
-- **Minecraft 26.4 crashes with a Vulkan semaphore timeout** (`6s timeout
-  reached when waiting for VK semaphore` in `VulkanCommandEncoder.submit`):
-  this is a bug in Minecraft's Vulkan renderer, not in the overlay. Set
-  `preferredGraphicsBackend:"opengl"` in the instance's `options.txt` (or
-  choose **Options -> Video Settings -> Graphics API -> Prefer OpenGL** and
-  restart the game). The OpenGL backend works with Sodium, Iris shaders,
-  Nvidium and MangoHud on native Wayland.
+- **Minecraft 26.4 crashes with a Vulkan semaphore timeout when joining a
+  server with shaders enabled** (`6s timeout reached when waiting for VK
+  semaphore` in `VulkanCommandEncoder.submit`): this is an Iris/Complementary
+  shader loading issue on Minecraft's Vulkan renderer, not caused by the
+  overlay or the power/temperature cap. Join the server with the shaderpack
+  disabled first and enable the shaders in-game after you are in the world;
+  alternatively disable the shaderpack in Iris while using Vulkan.
 - **Power limit or temperature cap not applied**: on NixOS add the
   `services.nvidia-overlay.powerControl` options to `/etc/nixos` (see
   "System-wide via `configuration.nix`"), run `sudo nixos-rebuild switch`, then
