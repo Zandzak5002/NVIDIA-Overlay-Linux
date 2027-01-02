@@ -260,7 +260,7 @@ def detect_gpu():
     if pci:
         pci = gpu_monitor_normalize_pci(pci)
     label = short_gpu_label(name) if name else ""
-    default_limit = data.get("power_limit") if data else None
+    default_limit = (data.get("default_power_limit") or data.get("power_limit")) if data else None
     return name, pci, label, default_limit
 
 

@@ -615,7 +615,8 @@ class SettingsWindow(Gtk.Window):
         self.default_power_limit = None
         try:
             gpu_data = gpu_monitor.query_gpu(self.settings.get("GPU_PCI", ""))
-            self.default_power_limit = (gpu_data or {}).get("power_limit")
+            gpu_data = gpu_data or {}
+            self.default_power_limit = gpu_data.get("default_power_limit") or gpu_data.get("power_limit")
         except Exception:
             self.default_power_limit = None
         self.status_key = "status_ready"
@@ -2148,7 +2149,8 @@ class MiniMonitorWindow(Gtk.Window):
         self.default_power_limit = None
         try:
             gpu_data = gpu_monitor.query_gpu(self.settings.get("GPU_PCI", ""))
-            self.default_power_limit = (gpu_data or {}).get("power_limit")
+            gpu_data = gpu_data or {}
+            self.default_power_limit = gpu_data.get("default_power_limit") or gpu_data.get("power_limit")
         except Exception:
             self.default_power_limit = None
         self.monitor_latest = {}

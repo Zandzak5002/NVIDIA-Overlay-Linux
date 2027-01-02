@@ -129,6 +129,10 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- The Power tab and graphical installer now use the GPU hardware default power
+  limit (`power.default_limit`, e.g. 70 W) for the percentage calculation
+  instead of the current limit, so the hint shows `Default 70 W; 90% = 63 W`
+  instead of treating an active 90% cap as the default.
 - Documented the Minecraft 26.4 Vulkan semaphore-timeout crash when joining
   with Iris shaders enabled and the workaround of joining with shaders
   disabled first and enabling them in-game.

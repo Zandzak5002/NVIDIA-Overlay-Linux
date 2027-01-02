@@ -19,6 +19,7 @@ GPU_FIELDS = [
     "clocks.current.memory",
     "clocks.max.graphics",
     "clocks.max.memory",
+    "power.default_limit",
 ]
 
 
@@ -83,6 +84,7 @@ def query_gpu(pci=""):
     data["clock_memory"] = to_float(parts[12])
     data["clock_max_graphics"] = to_float(parts[13])
     data["clock_max_memory"] = to_float(parts[14])
+    data["default_power_limit"] = to_float(parts[15])
     data.update(query_extra_temps(pci_arg))
     data["fan_rpm"] = query_fan_rpm()
     return data
