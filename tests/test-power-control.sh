@@ -31,6 +31,10 @@ case "$1" in
     power="$(cat "$TESTSTATE.power" 2>/dev/null || echo 70)"
     echo "$temp, $power.00, 70.00, 35.00, 70.00"
     ;;
+  --query-gpu=power.limit,power.default_limit)
+    power="$(cat "$TESTSTATE.power" 2>/dev/null || echo 70)"
+    echo "$power.00, 70.00"
+    ;;
   -pl)
     echo "$2" > "$TESTSTATE.power"
     ;;
@@ -41,13 +45,6 @@ case "$1" in
 esac
 EOF
 chmod 755 "$T/nvidia-smi"
-
-cat > "$T/systemctl" <<'EOF'
-#!/bin/sh
-printf 'systemctl %s\n' "$*" >> "$TESTLOG"
-exit 0
-EOF
-chmod 755 "$T/systemctl"
 
 render_template() {
   local src="$1" dest="$2"
@@ -63,7 +60,7 @@ render_template() {
 }
 
 render_template "$ROOT/templates/power-helper.sh.in" "$T/etc/gpu-power-helper" \
-  POWER_DIR "$T/etc" POWER_CONF "$T/etc/power.conf" NVSMI "$T/nvidia-smi" SYSTEMCTL "$T/systemctl"
+  POWER_DIR "$T/etc" POWER_CONF "$T/etc/power.conf" NVSMI "$T/nvidia-smi"
 chmod 755 "$T/etc/gpu-power-helper"
 render_template "$ROOT/templates/power-daemon.sh.in" "$T/etc/power-daemon.sh" \
   POWER_CONF "$T/etc/power.conf" NVSMI "$T/nvidia-smi"
@@ -82,8 +79,6 @@ grep -qF 'ENABLED="1"' "$T/etc/power.conf"
 grep -qF 'POWER_LIMIT_PCT="90"' "$T/etc/power.conf"
 grep -qF 'TEMP_LIMIT_C="80"' "$T/etc/power.conf"
 [ "$(cat "$T/state.power")" = "63" ] || { echo "expected 63W after 90% limit, got $(cat "$T/state.power")" >&2; exit 1; }
-grep -qF 'systemctl enable nvidia-overlay-power.service' "$TESTLOG"
-grep -qF 'systemctl restart nvidia-overlay-power.service' "$TESTLOG"
 
 if "$T/etc/gpu-power-helper" apply 40 80 0000:01:00.0 >/dev/null 2>&1; then
   echo "helper accepted invalid 40% limit" >&2
@@ -111,8 +106,17 @@ grep -qF 'power limit:' "$T/daemon.log"
 "$T/etc/gpu-power-helper" apply 100 0 0000:01:00.0
 grep -qF 'ENABLED="0"' "$T/etc/power.conf"
 [ "$(cat "$T/state.power")" = "70" ] || { echo "expected default 70W restored, got $(cat "$T/state.power")" >&2; exit 1; }
-grep -qF 'systemctl disable nvidia-overlay-power.service' "$TESTLOG"
-grep -qF 'systemctl stop nvidia-overlay-power.service' "$TESTLOG"
+
+echo 60 > "$T/state.temp"
+echo 63 > "$T/state.power"
+"$T/etc/power-daemon.sh" > "$T/daemon-disabled.log" 2>&1 &
+DAEMON_PID=$!
+sleep 3.5
+kill "$DAEMON_PID" 2>/dev/null || true
+wait "$DAEMON_PID" 2>/dev/null || true
+DAEMON_PID=""
+[ "$(cat "$T/state.power")" = "70" ] || { echo "daemon did not restore default 70W while disabled, got $(cat "$T/state.power")" >&2; exit 1; }
+grep -qF 'power limit restored:' "$T/daemon-disabled.log"
 grep -qF 'ExecStart=/bin/sh' "$T/etc/power.service"
 
 printf 'Power control tests passed.\n'

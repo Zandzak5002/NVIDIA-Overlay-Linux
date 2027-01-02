@@ -5,8 +5,6 @@ PATH=/run/current-system/sw/bin:/run/wrappers/bin:/usr/bin:/bin
 POWER_DIR="@POWER_DIR@"
 POWER_CONF="@POWER_CONF@"
 NVSMI="@NVSMI@"
-SYSTEMCTL="@SYSTEMCTL@"
-SERVICE_NAME="nvidia-overlay-power.service"
 
 fail() {
   printf 'nvidia-overlay power helper: %s\n' "$*" >&2
@@ -51,16 +49,11 @@ POWER_LIMIT_PCT="$PCT"
 TEMP_LIMIT_C="$TEMP"
 EOF
 chmod 644 "$TMP"
-mv "$TMP" "$POWER_CONF"
+mv -f "$TMP" "$POWER_CONF"
 
 if [ "$ENABLED" = "1" ]; then
   "$NVSMI" -i "$PCI" -pl "$BASE" >/dev/null 2>&1 || fail "could not set power limit to ${BASE} W"
-  "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
-  "$SYSTEMCTL" enable "$SERVICE_NAME" >/dev/null 2>&1 || true
-  "$SYSTEMCTL" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
 else
   DEF_INT="$(awk -v d="$DEF" 'BEGIN { printf "%d", int(d + 0.5) }')"
   "$NVSMI" -i "$PCI" -pl "$DEF_INT" >/dev/null 2>&1 || true
-  "$SYSTEMCTL" disable "$SERVICE_NAME" >/dev/null 2>&1 || true
-  "$SYSTEMCTL" stop "$SERVICE_NAME" >/dev/null 2>&1 || true
 fi

@@ -61,19 +61,25 @@ profile package.
 
 ## GPU power control
 
-`sudo nvidia-overlay --power-setup` installs root-owned files under
-`/etc/nvidia-overlay/`, a systemd unit `/etc/systemd/system/nvidia-overlay-power.service`
-and a sudoers rule `/etc/sudoers.d/95-nvidia-overlay-power` allowing only the
-invoking user to run the root-owned helper without a password. The helper
-validates the action, power percentage, temperature limit and PCI address
-before writing `/etc/nvidia-overlay/power.conf`; it cannot run arbitrary
-commands. The root daemon only reads that root-owned config and calls
-`nvidia-smi` to query temperature/power limits and apply `-pl`. The settings
-file under the user's home is never sourced as root.
+On NixOS, power control is configured declaratively with
+`services.nvidia-overlay.powerControl`. The NixOS module installs a store-owned
+root helper (`nvidia-overlay-power-helper`), an always-enabled
+`nvidia-overlay-power.service` boot daemon and a sudoers rule
+(`security.sudo.extraRules`) that allows only the users listed in
+`services.nvidia-overlay.powerControl.allowedUsers` to run that exact helper
+without a password. The helper validates the action, power percentage,
+temperature limit and PCI address before writing
+`/etc/nvidia-overlay/power.conf`; it cannot run arbitrary commands. The root
+daemon only reads that root-owned config and calls `nvidia-smi` to query
+temperature/power limits and apply `-pl`. The settings file under the user's
+home is never sourced as root.
 
 The temperature cap is a software power-throttling mechanism, not a hardware
-thermal limit. `nvidia-overlay --power-remove` removes the helper, service,
-config and sudoers rule.
+thermal limit. Set `services.nvidia-overlay.powerControl.enable = false` and
+run `sudo nixos-rebuild switch` to remove the service and sudoers rule;
+`nvidia-overlay --power-remove` restores the default power limit. On systems
+without NixOS, `sudo nvidia-overlay --power-setup` still installs an imperative
+helper, systemd unit and sudoers rule under `/etc`.
 
 ## GPU monitor
 

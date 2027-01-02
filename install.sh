@@ -50,8 +50,8 @@ Actions:
   --import FILE         Import settings from FILE and apply
   --json                With --status: print status as JSON
   --test                Run a quick MangoHud test with vkcube/vkgears
-  --power-setup         Install the root power-control helper and boot service (sudo)
-  --power-remove        Remove the root power-control helper and boot service (sudo)
+  --power-setup         Apply or install the root power-control helper and boot service (sudo)
+  --power-remove        Restore the default power limit and remove the helper/service (sudo)
   --power-status        Show the GPU power limit and temperature-cap status
   --uninstall           Remove the overlay integration (packages are kept)
   --uninstall --purge   Remove the integration and packages added to your nix profile

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import os
+import shutil
 
 os.environ.setdefault("GDK_BACKEND", "x11")
 
@@ -93,7 +94,7 @@ TEXT = {
         "power_limit": "Power limit (%)",
         "temp_limit": "Max GPU temperature (°C, 0 = off)",
         "power_info": "Default {default} W; {pct}% = {target} W",
-        "power_info_setup": "Power control is not set up yet; run: sudo nvidia-overlay --power-setup",
+        "power_info_setup": "Power control is not set up yet; on NixOS enable services.nvidia-overlay.powerControl and run sudo nixos-rebuild switch, then sudo nvidia-overlay --power-setup.",
         "font_size": "Font size (8-64)",
         "offset_x": "Horizontal distance from edge (px)",
         "offset_y": "Vertical distance from edge (px)",
@@ -261,7 +262,7 @@ TEXT = {
         "power_limit": "Powerlimiet (%)",
         "temp_limit": "Max GPU-temperatuur (°C, 0 = uit)",
         "power_info": "Standaard {default} W; {pct}% = {target} W",
-        "power_info_setup": "Powerbesturing is nog niet ingesteld; voer uit: sudo nvidia-overlay --power-setup",
+        "power_info_setup": "Powerbesturing is nog niet ingesteld; zet op NixOS services.nvidia-overlay.powerControl aan en voer sudo nixos-rebuild switch uit, daarna sudo nvidia-overlay --power-setup.",
         "font_size": "Lettergrootte (8-64)",
         "offset_x": "Horizontale afstand tot rand (px)",
         "offset_y": "Verticale afstand tot rand (px)",
@@ -1776,7 +1777,8 @@ class SettingsWindow(Gtk.Window):
         if self.default_power_limit:
             target = int(self.default_power_limit * pct / 100.0 + 0.5)
             text = self.t("power_info", default=f"{self.default_power_limit:.0f}", pct=pct, target=target)
-        if (pct < 100 or temp > 0) and not os.path.isfile("/etc/nvidia-overlay/gpu-power-helper"):
+        helper_available = os.path.isfile("/etc/nvidia-overlay/gpu-power-helper") or shutil.which("nvidia-overlay-power-helper") is not None
+        if (pct < 100 or temp > 0) and not helper_available:
             extra = self.t("power_info_setup")
             text = (text + "\n" if text else "") + extra
         self.power_info_label.set_text(text)

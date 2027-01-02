@@ -64,8 +64,11 @@ the optional always-on-top desktop overlay.
   lowers the power limit stepwise when the temperature target is exceeded,
   then restores it gradually. Settings are stored in
   `/etc/nvidia-overlay/power.conf` and reapplied automatically at boot, so
-  they persist across reboots. One-time setup with
-  `sudo nvidia-overlay --power-setup`; no password needed afterwards.
+  they persist across reboots. On NixOS the helper, boot service and narrow
+  sudo rule are installed declaratively with the NixOS module options below
+  (`sudo nixos-rebuild switch` once); after that `nvidia-overlay --apply` (or
+  `sudo nvidia-overlay --power-setup` once) applies the saved values and no
+  password is needed afterwards.
   GeForce drivers have no writable hardware temperature limit, so the
   temperature cap works through dynamic power throttling.
 - **GPU Monitor** (task-manager style, in the settings app or `nvidia-overlay
@@ -235,6 +238,25 @@ to `/etc/nixos/configuration.nix`:
 those defaults to `/etc/nvidia-overlay/settings.conf`, which the installer and
 `nvidia-overlay` use as base defaults (your own
 `~/.config/nvidia-overlay/settings.conf` still overrides them).
+
+To enable persistent GPU power control, add the power-control options to the
+same NixOS configuration:
+
+```nix
+{
+  services.nvidia-overlay.powerControl = {
+    enable = true;
+    allowedUsers = [ "alice" ];
+  };
+}
+```
+
+Replace `alice` with your username. This declaratively installs the
+`nvidia-overlay-power-helper` command, a NixOS sudoers rule allowing only the
+listed users to run it without a password, and the
+`nvidia-overlay-power.service` boot service. The helper writes only
+`/etc/nvidia-overlay/power.conf` and `nvidia-smi` power-limit changes; the
+service reapplies the saved settings after every boot.
 
 Then run `sudo nixos-rebuild switch` and run `./install.sh` as a normal user.
 The installer sees that `mangohud`, `socat` and `nvidia-overlay-python` are
@@ -718,14 +740,16 @@ nvidia-overlay/
 - Profiles are stored in `~/.config/nvidia-overlay/profiles/NAME.conf`.
   Steam changes are recorded in
   `~/.config/nvidia-overlay/steam-changes.json` for `--steam-revert`.
-- Power control is a root-owned helper (`/etc/nvidia-overlay/gpu-power-helper`),
-  a root systemd service (`nvidia-overlay-power.service`) and
-  `/etc/nvidia-overlay/power.conf`. The app updates the config through the
-  helper (allowed by a narrow sudoers rule) and the service reads it at boot
-  and every 2 seconds, applying the power limit and reducing it stepwise when
-  the temperature target is exceeded. Disabling both power limit (100%) and
-  temperature cap (0) restores the default power limit and disables the
-  service.
+- Power control on NixOS is declared through the NixOS module
+  (`services.nvidia-overlay.powerControl`): it installs the store-owned helper
+  `nvidia-overlay-power-helper`, a narrow sudoers rule for `allowedUsers`, and
+  the always-enabled `nvidia-overlay-power.service` boot service. The app
+  updates `/etc/nvidia-overlay/power.conf` through the helper, and the daemon
+  reads it at boot and every 2 seconds, applying the power limit and reducing
+  it stepwise when the temperature target is exceeded. Disabling both power
+  limit (100%) and temperature cap (0) restores the default power limit and
+  the daemon idles. On systems without this NixOS module, an imperative
+  fallback still installs a root helper, unit and sudoers rule under `/etc`.
 - `control=mangohud-%p` in the MangoHud config opens an abstract Unix socket
   per game. `toggle.sh` sends `:hud;` to it and sends `SIGUSR1` to the desktop
   overlay, so everything toggles at once. This also works in native Wayland
@@ -775,12 +799,16 @@ nvidia-overlay/
   horizontal mode. Run `./install.sh --apply` so the installer installs the
   patched MangoHud (`mangohud-patched`), updates the user Vulkan layer
   override and regenerates `MangoHud.conf` with the correct signed offsets.
-- **Power limit or temperature cap not applied**: run
-  `sudo ~/.local/bin/nvidia-overlay --power-setup` once. The helper and
-  systemd service live in `/etc/nvidia-overlay/` and
-  `/etc/systemd/system/nvidia-overlay-power.service`; remove them with
-  `sudo nvidia-overlay --power-remove`. Check `nvidia-overlay --power-status`
-  or `nvidia-overlay --doctor`.
+- **Power limit or temperature cap not applied**: on NixOS add the
+  `services.nvidia-overlay.powerControl` options to `/etc/nixos` (see
+  "System-wide via `configuration.nix`"), run `sudo nixos-rebuild switch`, then
+  run `sudo ~/.local/bin/nvidia-overlay --power-setup` once to apply the saved
+  values. The helper and service come from the NixOS module; their runtime
+  config lives in `/etc/nvidia-overlay/power.conf`. To remove power control,
+  set `services.nvidia-overlay.powerControl.enable = false`, run
+  `sudo nixos-rebuild switch`, and optionally `sudo nvidia-overlay
+  --power-remove`. Check `nvidia-overlay --power-status` or
+  `nvidia-overlay --doctor`.
 - **Profile/export issues**: run `nvidia-overlay --list-profiles`; settings
   files and profiles are plain `KEY="value"` files.
 - **Settings window or language**: run `nvidia-overlay --reconfigure --lang nl`

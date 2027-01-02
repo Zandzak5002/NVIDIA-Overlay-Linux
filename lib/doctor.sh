@@ -126,8 +126,10 @@ run_doctor() {
   if [ -f "$SETTINGS_DIR/steam-changes.json" ]; then
     doctor_ok "Steam launch options changed by --steam-apply (revert with --steam-revert)"
   fi
-  if [ -x "$POWER_HELPER_FILE" ]; then
-    doctor_ok "GPU power helper installed: $POWER_HELPER_FILE"
+  local phelper=""
+  phelper="$(power_helper_path 2>/dev/null || true)"
+  if [ -n "$phelper" ]; then
+    doctor_ok "GPU power helper available: $phelper"
     if have systemctl; then
       if systemctl is-enabled --quiet "$POWER_SERVICE_NAME" 2>/dev/null; then
         doctor_ok "Power service enabled at boot"
@@ -155,9 +157,21 @@ run_doctor() {
     else
       doctor_warn "MangoHud marker missing; uninstall may keep a custom config"
     fi
+    local expected_x="$OFFSET_X" expected_y="$OFFSET_Y"
+    case "$POSITION" in
+      top-center|bottom-center) expected_x=0 ;;
+    esac
+    case "$POSITION" in
+      top-right|bottom-right) expected_x=$((0 - OFFSET_X)) ;;
+    esac
+    case "$POSITION" in
+      bottom-left|bottom-right|bottom-center) expected_y=$((0 - OFFSET_Y)) ;;
+    esac
     if grep -qx "position=$POSITION" "$MANGOHUD_CONF" 2>/dev/null \
-       && grep -qx "offset_x=$OFFSET_X" "$MANGOHUD_CONF" 2>/dev/null \
-       && grep -qx "offset_y=$OFFSET_Y" "$MANGOHUD_CONF" 2>/dev/null; then
+       && grep -qx "offset_x=$expected_x" "$MANGOHUD_CONF" 2>/dev/null \
+       && grep -qx "offset_y=$expected_y" "$MANGOHUD_CONF" 2>/dev/null \
+       && grep -qx 'hud_no_margin' "$MANGOHUD_CONF" 2>/dev/null \
+       && grep -qx 'horizontal_stretch=0' "$MANGOHUD_CONF" 2>/dev/null; then
       doctor_ok "MangoHud config matches saved settings"
     else
       doctor_warn "MangoHud config differs from settings.conf; run install.sh --apply"

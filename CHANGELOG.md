@@ -10,15 +10,18 @@ All notable changes to this project are documented in this file.
   e.g. 90% = 63 W on a 70 W GPU) and a software GPU temperature cap
   (`TEMP_LIMIT_C`, 0 = off), configurable in the settings app, the graphical
   installer and via `--power-limit` / `--temp-limit`.
-- Persistent root power-control setup: `sudo nvidia-overlay --power-setup`
-  installs `/etc/nvidia-overlay/gpu-power-helper`, a root systemd service
-  `nvidia-overlay-power.service` enabled at boot, `/etc/nvidia-overlay/power.conf`
-  and a narrow sudoers rule. The service reapplies the stored power limit
-  after every reboot and dynamically lowers/restores it to enforce the
-  temperature cap with hysteresis. `--power-remove` removes everything and
+- Persistent root power-control setup through the NixOS module options
+  `services.nvidia-overlay.powerControl.enable` and `allowedUsers`: the module
+  installs the store-owned `nvidia-overlay-power-helper`, a narrow sudoers
+  rule, `/etc/nvidia-overlay/power.conf` handling and the always-enabled
+  `nvidia-overlay-power.service` boot daemon. The daemon reapplies the stored
+  power limit after every reboot and dynamically lowers/restores it to enforce
+  the temperature cap with hysteresis. `--power-setup` applies the saved
+  values once the module is active, `--power-remove` restores the default and
   `--power-status` shows configured/current values and service state.
 - `tests/test-power-control.sh` covers helper validation, applying/disabling
-  power limits, systemd enable/disable calls and the temperature-cap daemon.
+  power limits and the temperature-cap daemon, including restoring the default
+  limit while disabled.
 
 - Graphical installer wizard (`installer-gui.py`, `installer-gui.sh`,
   `nvidia-overlay --installer-gui` and app menu entry "NVIDIA-overlay
@@ -120,6 +123,15 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Persistent GPU power control on NixOS now uses the declarative
+  `services.nvidia-overlay.powerControl` NixOS module options instead of
+  writing to immutable `/etc/systemd/system` and `/etc/sudoers.d`. The module
+  installs a store-owned `nvidia-overlay-power-helper`, a NOPASSWD sudo rule
+  for `allowedUsers` and an always-enabled `nvidia-overlay-power.service`
+  daemon that reapplies `/etc/nvidia-overlay/power.conf` at boot and throttles
+  on the temperature cap. Doctor now compares the signed MangoHud offsets
+  generated per position and checks `hud_no_margin` and
+  `horizontal_stretch=0`.
 - Fixed horizontal HUD positions on the right (`top-right`, `bottom-right`)
   for MangoHud 0.8.4 by adding `mangohud-patched` (backported horizontal
   fit-width/right-align fix), installing a user Vulkan implicit layer
